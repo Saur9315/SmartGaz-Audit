@@ -11,7 +11,10 @@ from src.monitoring.performance import performance_over_time
 from src.ui import state
 from src.visualization import charts
 
-st.title("Мониторинг")
+PAGE_TITLE = "Мониторинг"
+PAGE_ICON = ":material/monitor_heart:"
+
+st.title(PAGE_TITLE)
 
 active = state.get_active_model()
 dataset = state.get_dataset()

@@ -7,7 +7,10 @@ from src.data import schema as S
 from src.ui import state
 from src.visualization import charts
 
-st.title("Обзор")
+PAGE_TITLE = "Обзор"
+PAGE_ICON = ":material/dashboard:"
+
+st.title(PAGE_TITLE)
 
 k = state.budget_k()
 active = state.get_active_model()

@@ -31,6 +31,9 @@ class IsolationForestModel(RiskModel):
         return {"n_estimators": 300, "max_samples": 256, "contamination": "auto", "features": None}
 
     def _fit(self, X: pd.DataFrame, y: np.ndarray | None) -> None:
+        max_samples = self.params["max_samples"]
+        if isinstance(max_samples, int):
+            max_samples = min(max_samples, len(X))  # на маленьких выборках без предупреждений
         self.pipeline_ = Pipeline(
             [
                 ("impute", SimpleImputer(strategy="median")),
@@ -38,7 +41,7 @@ class IsolationForestModel(RiskModel):
                     "iforest",
                     IsolationForest(
                         n_estimators=int(self.params["n_estimators"]),
-                        max_samples=self.params["max_samples"],
+                        max_samples=max_samples,
                         contamination=self.params["contamination"],
                         random_state=self.seed,
                         n_jobs=1,

@@ -1,0 +1,25 @@
+name: Ошибка
+description: Что-то работает не так, как ожидалось
+title: "[Ошибка] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Что вы делали, что ожидали и что получили. Скриншот или текст ошибки.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести
+      placeholder: |
+        1. Открыть страницу ...
+        2. Выбрать модель ...
+        3. ...
+  - type: input
+    id: where
+    attributes:
+      label: Где
+      description: Публичное приложение, локальный запуск, CI?

@@ -1,0 +1,49 @@
+name: Задача
+description: Задача из бэклога роли (новая функция, улучшение, документ)
+title: "[Задача] "
+labels: ["task"]
+body:
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Зона
+      options:
+        - Данные и признаки
+        - Моделирование и деплой
+        - Оценка и интерпретация
+        - Мониторинг
+        - Продукт, интерфейс и документация
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Зачем
+      description: Какую проблему проекта решает задача.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Что сделать
+      description: Шаги или подзадачи. Какие файлы, скорее всего, затронуты.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Критерии приёмки
+      description: По каким признакам понятно, что задача сделана.
+      placeholder: |
+        - [ ] ...
+        - [ ] тесты проходят, CI зелёный
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Размер
+      options:
+        - Маленькая (до 1 дня)
+        - Средняя (2–4 дня)
+        - Большая (неделя и больше, лучше разбить)

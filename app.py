@@ -6,13 +6,21 @@ app.py собирает навигацию и общие элементы (бо�
 выполняются на каждой странице. Содержимое страниц лежит в app_pages/ и src/ui/home.py
 (папка не называется pages/: при таком имени Streamlit включает старый режим
 многостраничности, и общая боковая панель на страницах не отрисовывается).
+
+Новая страница подключается автоматически: достаточно файла app_pages/NN_Name.py
+с константами PAGE_TITLE и PAGE_ICON (см. src/ui/navigation.py). Этот файл править не нужно.
 Модели здесь не обучаются: приложение только загружает артефакты из models/.
 """
+
+from pathlib import Path
 
 import streamlit as st
 
 from src.data.validator import DataValidationError
 from src.ui import home, state
+from src.ui.navigation import discover_pages
+
+ROOT = Path(__file__).parent
 
 st.set_page_config(page_title="SmartGas Audit", page_icon="🔥", layout="wide")
 
@@ -23,23 +31,10 @@ except (FileNotFoundError, DataValidationError, ValueError) as exc:
     st.error(f"Не удалось загрузить данные.\n\n{exc}")
     st.stop()
 
-pages = [
-    st.Page(home.render, title="Главная", icon=":material/home:", default=True),
-    st.Page("app_pages/01_Overview.py", title="Обзор", icon=":material/dashboard:"),
-    st.Page(
-        "app_pages/02_Risk_Assessment.py",
-        title="Оценка риска",
-        icon=":material/format_list_numbered:",
-    ),
-    st.Page(
-        "app_pages/03_Subscriber_Details.py",
-        title="Карточка абонента",
-        icon=":material/person_search:",
-    ),
-    st.Page(
-        "app_pages/04_Model_Performance.py", title="Качество моделей", icon=":material/insights:"
-    ),
-    st.Page("app_pages/05_Monitoring.py", title="Мониторинг", icon=":material/monitor_heart:"),
+pages = [st.Page(home.render, title="Главная", icon=":material/home:", default=True)]
+pages += [
+    st.Page(info.path.relative_to(ROOT).as_posix(), title=info.title, icon=info.icon)
+    for info in discover_pages(ROOT / "app_pages")
 ]
 page = st.navigation(pages)
 state.render_sidebar()

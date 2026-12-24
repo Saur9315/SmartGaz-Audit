@@ -36,8 +36,16 @@ def default_config(monkeypatch):
     monkeypatch.delenv(CONFIG_ENV_VAR, raising=False)
 
 
-def test_pages_exist():
-    assert len(PAGES) == 5
+def test_core_pages_exist():
+    # Новые страницы добавлять можно; базовые пять страниц из ТЗ должны остаться.
+    core = {
+        "01_Overview",
+        "02_Risk_Assessment",
+        "03_Subscriber_Details",
+        "04_Model_Performance",
+        "05_Monitoring",
+    }
+    assert core <= {Path(p).stem for p in PAGES}
 
 
 @pytest.mark.parametrize("model", MODELS)

@@ -8,7 +8,10 @@ from src.features.engineering import feature_descriptions
 from src.ui import state
 from src.visualization import charts
 
-st.title("Карточка абонента")
+PAGE_TITLE = "Карточка абонента"
+PAGE_ICON = ":material/person_search:"
+
+st.title(PAGE_TITLE)
 
 active = state.get_active_model()
 ranking = state.get_ranking(active.name)

@@ -13,7 +13,10 @@ from src.evaluation.metrics import confusion_at_k, metrics_table
 from src.ui import state
 from src.visualization import charts
 
-st.title("Качество моделей")
+PAGE_TITLE = "Качество моделей"
+PAGE_ICON = ":material/insights:"
+
+st.title(PAGE_TITLE)
 
 artifacts = state.get_artifacts()
 evaluated = {name: a for name, a in artifacts.items() if a.metrics}

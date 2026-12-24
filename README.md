@@ -97,7 +97,7 @@ ruff check . && ruff format --check . && pytest
 
 ```
 app.py                  точка входа: навигация, боковая панель, плашки DEMO
-app_pages/              страницы 01–05
+app_pages/              страницы 01–05 (новые подключаются автоматически)
 configs/                конфиги (default.toml — демо, sgcc.toml — SGCC)
 src/data/               адаптеры источников, валидация, предобработка, генератор DEMO DATA
 src/features/           признаки (реестр, без утечки из будущего)
@@ -107,7 +107,9 @@ src/monitoring/         дрейф (PSI), качество во времени
 src/visualization/      Plotly-графики
 src/ui/                 общий код страниц Streamlit
 scripts/                CLI: make_demo_data, train, evaluate
-tests/                  pytest, включая smoke-тест всех страниц
+tests/                  pytest: модули, контрактные тесты реестров, smoke-тест всех страниц
+notebooks/              исследования (EDA, разбор ошибок); не проверяются линтером
+docs/                   документы проекта: бизнес-кейс, контракт данных, model card
 data/sample/            DEMO DATA (в git); data/raw, data/processed — нет
 models/demo/            модели на DEMO DATA (в git); models/local — нет
 ```
@@ -118,4 +120,9 @@ models/demo/            модели на DEMO DATA (в git); models/local — �
 ## Команда
 
 Роли и зоны ответственности: [PROJECT.md, раздел 10.1](PROJECT.md).
-Работа через feature-ветки и Pull Requests в `main`; CI должен быть зелёным.
+
+- **[CONTRIBUTING.md](CONTRIBUTING.md)**: как поставить окружение, рабочий цикл (ветка → PR → ревью),
+  правила и пошаговые инструкции: добавить признак, модель, источник данных, страницу, график.
+- **[CLAUDE.md](CLAUDE.md)**: правила проекта для ИИ-ассистентов (Claude Code читает его автоматически).
+- Владельцы зон назначаются ревьюерами автоматически (`.github/CODEOWNERS`).
+- Задачи ведём в GitHub Issues (шаблоны «Задача» и «Ошибка»).

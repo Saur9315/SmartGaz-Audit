@@ -8,7 +8,9 @@ requires-python = ">=3.12"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = [".venv"]
+# Markdown: в документации фрагменты кода, а не самостоятельные модули.
+# notebooks: исследовательские ноутбуки не должны блокировать CI.
+extend-exclude = [".venv", "notebooks", "*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY"]

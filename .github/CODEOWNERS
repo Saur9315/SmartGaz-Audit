@@ -1,0 +1,48 @@
+# Владельцы зон: PR, который меняет файлы зоны, автоматически получает владельца в ревьюеры.
+# Роли и зоны: PROJECT.md, раздел 10.1.
+#
+# Как заполнить: когда роли распределены, раскомментируйте строки своей роли и замените
+# @login на GitHub-логин участника. Участник должен иметь доступ к репозиторию (write),
+# иначе GitHub проигнорирует строку.
+# Порядок важен: при нескольких совпадениях действует ПОСЛЕДНЕЕ подходящее правило.
+
+# --- По умолчанию (всё, что не указано ниже): специалист по моделированию и деплою ---
+*                                       @Saur9315
+
+# --- Специалист по моделированию и деплою ---
+/src/models/                            @Saur9315
+/scripts/                               @Saur9315
+/models/                                @Saur9315
+/.github/                               @Saur9315
+/.streamlit/                            @Saur9315
+
+# --- Специалист по данным ---
+# /src/data/                            @login
+# /src/features/                        @login
+# /configs/                             @login
+
+# --- Специалист по мониторингу ---
+# /src/monitoring/                      @login
+# /app_pages/05_Monitoring.py           @login
+
+# --- Специалист по оценке и интерпретации моделей ---
+# /src/evaluation/                      @login
+# /app_pages/04_Model_Performance.py    @login
+
+# --- Специалист по продукту, интерфейсу и документации ---
+# /app_pages/01_Overview.py             @login
+# /app_pages/02_Risk_Assessment.py      @login
+# /app_pages/03_Subscriber_Details.py   @login
+# /src/visualization/                   @login
+# /src/ui/home.py                       @login
+# /docs/                                @login
+# /README.md                            @login
+
+# --- Замороженные контракты: меняются только с ревью техлида (стоят последними, чтобы перекрыть зоны) ---
+/src/data/schema.py                     @Saur9315
+/src/models/base.py                     @Saur9315
+/src/config.py                          @Saur9315
+/app.py                                 @Saur9315
+/requirements.txt                       @Saur9315
+/requirements-dev.txt                   @Saur9315
+/pyproject.toml                         @Saur9315

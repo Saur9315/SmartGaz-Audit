@@ -5,7 +5,10 @@ import streamlit as st
 from src.data import schema as S
 from src.ui import state
 
-st.title("Оценка риска")
+PAGE_TITLE = "Оценка риска"
+PAGE_ICON = ":material/format_list_numbered:"
+
+st.title(PAGE_TITLE)
 
 k = state.budget_k()
 active = state.get_active_model()

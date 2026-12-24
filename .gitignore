@@ -34,3 +34,6 @@ models/*
 
 # --- Streamlit ---
 .streamlit/secrets.toml
+
+# --- Jupyter ---
+.ipynb_checkpoints/
