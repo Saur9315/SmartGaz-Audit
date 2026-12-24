@@ -1,0 +1,70 @@
+# SmartGas Audit: конфигурация по умолчанию (DEMO DATA).
+# Другой конфиг: переменная окружения SMARTGAS_CONFIG=configs/<file>.toml
+# или флаг --config у скриптов scripts/train.py и scripts/evaluate.py.
+
+seed = 42
+
+[data]
+# Адаптер источника: demo | csv | sgcc (см. src/data/adapters/).
+source = "demo"
+readings_path = "data/sample/demo_readings.csv"
+inspections_path = "data/sample/demo_inspections.csv"
+# true: данные синтетические, приложение показывает плашку DEMO DATA.
+is_demo = true
+
+# Только для source = "csv": переименование колонок исходного файла
+# в каноническую схему (см. src/data/schema.py). Пример:
+# [data.column_mapping]
+# "ABONENT" = "subscriber_id"
+# "DATE" = "reading_date"
+# "VOLUME_M3" = "consumption"
+
+[ranking]
+# Бюджет проверок по умолчанию: сколько абонентов попадёт в список контролёров.
+k = 100
+# Категории риска по квантилю Risk Score среди всех абонентов.
+high_risk_quantile = 0.95
+medium_risk_quantile = 0.80
+
+[evaluation]
+# Precision@K / Recall@K / Lift@K считаются на отложенной выборке проверенных
+# абонентов, поэтому K здесь меньше, чем бюджет проверок в [ranking].
+k_values = [10, 25, 50]
+# Доля самых поздних проверок, уходящих в test (разделение по времени).
+test_fraction = 0.3
+
+[artifacts]
+dir = "models"
+# demo: артефакты на DEMO DATA (коммитятся); local: на реальных данных (в .gitignore).
+scope = "demo"
+
+[models.baseline]
+# Веса правил (нормируются на сумму). Каждое правило даёт вклад от 0 до 1.
+weight_drop = 0.4
+weight_hist_deviation = 0.3
+weight_seasonal = 0.3
+
+[models.isolation_forest]
+n_estimators = 300
+max_samples = 256
+contamination = "auto"
+# Только относительные и сезонно-устойчивые признаки: иначе модель считает аномалией
+# просто крупных потребителей или обычную смену сезона.
+features = [
+  "dev_hist_mean",
+  "dev_seasonal_mean",
+  "n_anomalous_months_12m",
+  "peer_deviation",
+  "zero_months_12m",
+  "seasonal_amplitude_change",
+]
+
+[models.xgboost]
+n_estimators = 300
+max_depth = 3
+learning_rate = 0.05
+subsample = 0.8
+colsample_bytree = 0.8
+min_child_weight = 2
+# "auto" = neg/pos по обучающей выборке (учёт дисбаланса классов).
+scale_pos_weight = "auto"

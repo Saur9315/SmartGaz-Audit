@@ -1,0 +1,33 @@
+[project]
+name = "smartgas-audit"
+version = "0.1.0"
+description = "SmartGas Audit: ML-приоритизация проверок абонентов для выявления хищений газа (учебный проект AI systems & MLOps)"
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY"]
+# Длину строк контролирует `ruff format`; длинные строки с русским текстом в UI допустимы.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Скрипты добавляют корень репозитория в sys.path перед импортом src.
+"scripts/*.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+ignore_missing_imports = true

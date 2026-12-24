@@ -1,0 +1,36 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+
+# --- Данные ---
+# Реальные и сторонние датасеты (SGCC, данные газопотребления) никогда не коммитим.
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+# data/sample/ — только синтетические DEMO DATA, их коммитить можно.
+
+# --- Модели ---
+# В git только артефакты, обученные на DEMO DATA (нужны публичному приложению).
+# Модели на реальных данных живут в models/local/ и в git не попадают.
+models/*
+!models/.gitkeep
+!models/demo/
+!models/demo/**
+
+# --- Streamlit ---
+.streamlit/secrets.toml

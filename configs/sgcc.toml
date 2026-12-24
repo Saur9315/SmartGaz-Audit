@@ -1,0 +1,54 @@
+# SmartGas Audit: открытый датасет SGCC (хищения электроэнергии, State Grid Corporation of China).
+# Файл data.csv положите в data/raw/sgcc/ (в git не коммитится), затем:
+#   SMARTGAS_CONFIG=configs/sgcc.toml python scripts/train.py --model all
+#   SMARTGAS_CONFIG=configs/sgcc.toml streamlit run app.py
+# Важно: это электроэнергия, а не газ, поэтому сезонность другая. Датасет нужен,
+# чтобы проверить пайплайн на реальной разметке, а не для выводов о газе.
+
+seed = 42
+
+[data]
+source = "sgcc"
+readings_path = "data/raw/sgcc/data.csv"
+# Метки (FLAG) уже внутри data.csv, отдельного файла проверок нет.
+is_demo = false
+
+[ranking]
+k = 500
+high_risk_quantile = 0.95
+medium_risk_quantile = 0.80
+
+[evaluation]
+k_values = [100, 500, 1000]
+test_fraction = 0.3
+
+[artifacts]
+dir = "models"
+scope = "local"
+
+[models.baseline]
+weight_drop = 0.4
+weight_hist_deviation = 0.3
+weight_seasonal = 0.3
+
+[models.isolation_forest]
+n_estimators = 300
+max_samples = 256
+contamination = "auto"
+features = [
+  "dev_hist_mean",
+  "dev_seasonal_mean",
+  "n_anomalous_months_12m",
+  "peer_deviation",
+  "zero_months_12m",
+  "seasonal_amplitude_change",
+]
+
+[models.xgboost]
+n_estimators = 300
+max_depth = 4
+learning_rate = 0.05
+subsample = 0.8
+colsample_bytree = 0.8
+min_child_weight = 2
+scale_pos_weight = "auto"

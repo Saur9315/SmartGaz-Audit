@@ -1,0 +1,52 @@
+"""Каноническая схема данных SmartGas Audit.
+
+Любой источник (демо, SGCC, реальные данные) приводится адаптером
+(``src/data/adapters``) к двум таблицам с этими колонками. Дальше весь пайплайн
+работает только с канонической схемой и о формате источника ничего не знает.
+"""
+
+from __future__ import annotations
+
+# --- Таблица показаний (readings): одна строка = одно показание/период ---
+SUBSCRIBER_ID = "subscriber_id"
+METER_ID = "meter_id"
+READING_DATE = "reading_date"
+METER_READING = "meter_reading"  # накопительное показание счётчика
+CONSUMPTION = "consumption"  # потребление за период (м³)
+SUBSCRIBER_TYPE = "subscriber_type"
+REGION = "region"
+
+# --- Таблица проверок (inspections): одна строка = одна проверка контролёра ---
+INSPECTION_DATE = "inspection_date"
+VIOLATION_LABEL = "violation_label"  # 1 = нарушение подтверждено, 0 = нет
+
+# --- Производные колонки пайплайна ---
+PERIOD = "period"  # начало месяца после агрегации
+AS_OF = "as_of"  # дата среза: признаки считаются только по данным до неё
+RISK_SCORE = "risk_score"
+RISK_CATEGORY = "risk_category"
+PRIORITY = "inspection_priority"
+
+READINGS_REQUIRED = (SUBSCRIBER_ID, READING_DATE)
+# Нужна хотя бы одна из колонок: потребление или накопительное показание.
+READINGS_VALUE_COLUMNS = (CONSUMPTION, METER_READING)
+READINGS_OPTIONAL = (METER_ID, SUBSCRIBER_TYPE, REGION)
+SUBSCRIBER_ATTRIBUTES = (REGION, SUBSCRIBER_TYPE)
+
+INSPECTIONS_REQUIRED = (SUBSCRIBER_ID, VIOLATION_LABEL)
+INSPECTIONS_OPTIONAL = (INSPECTION_DATE,)
+
+RISK_CATEGORIES = ("Высокий", "Средний", "Низкий")
+
+# Словарь данных: показывается в приложении и README.
+DATA_DICTIONARY: dict[str, str] = {
+    SUBSCRIBER_ID: "Идентификатор абонента (обязательно; в реальных данных обезличенный)",
+    READING_DATE: "Дата показания (обязательно)",
+    CONSUMPTION: "Потребление за период, м³ (нужно это поле или meter_reading)",
+    METER_READING: "Накопительное показание счётчика (из него вычисляется потребление)",
+    METER_ID: "Идентификатор счётчика (необязательно)",
+    SUBSCRIBER_TYPE: "Тип абонента: частный дом, квартира, коммерческий (необязательно)",
+    REGION: "Регион (необязательно; используется для сравнения с похожими абонентами)",
+    INSPECTION_DATE: "Дата проверки контролёром (таблица проверок; необязательно)",
+    VIOLATION_LABEL: "Результат проверки: 1 = нарушение подтверждено, 0 = нет",
+}

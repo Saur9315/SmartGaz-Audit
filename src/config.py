@@ -1,0 +1,126 @@
+"""Загрузка конфигурации проекта из TOML (configs/*.toml).
+
+Конфиг выбирается так (по приоритету):
+1. явный путь в ``load_config(path)`` (флаг ``--config`` у скриптов);
+2. переменная окружения ``SMARTGAS_CONFIG``;
+3. ``configs/default.toml``.
+
+Относительные пути внутри конфига считаются от корня репозитория.
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "default.toml"
+CONFIG_ENV_VAR = "SMARTGAS_CONFIG"
+
+
+@dataclass(frozen=True)
+class DataConfig:
+    source: str = "demo"
+    readings_path: Path = PROJECT_ROOT / "data" / "sample" / "demo_readings.csv"
+    inspections_path: Path | None = None
+    is_demo: bool = True
+    column_mapping: dict[str, str] = field(default_factory=dict)
+    inspections_column_mapping: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RankingConfig:
+    k: int = 100
+    high_risk_quantile: float = 0.95
+    medium_risk_quantile: float = 0.80
+
+
+@dataclass(frozen=True)
+class EvaluationConfig:
+    k_values: tuple[int, ...] = (10, 25, 50)
+    test_fraction: float = 0.3
+
+
+@dataclass(frozen=True)
+class ArtifactsConfig:
+    dir: Path = PROJECT_ROOT / "models"
+    scope: str = "demo"
+
+    @property
+    def scope_dir(self) -> Path:
+        return self.dir / self.scope
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    seed: int = 42
+    data: DataConfig = field(default_factory=DataConfig)
+    ranking: RankingConfig = field(default_factory=RankingConfig)
+    evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
+    artifacts: ArtifactsConfig = field(default_factory=ArtifactsConfig)
+    models: dict[str, dict[str, Any]] = field(default_factory=dict)
+    path: Path | None = None
+
+    def model_params(self, name: str) -> dict[str, Any]:
+        """Гиперпараметры модели из секции ``[models.<name>]`` (копия)."""
+        return dict(self.models.get(name, {}))
+
+
+def _resolve(path: str | None) -> Path | None:
+    if path is None:
+        return None
+    p = Path(path)
+    return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+def resolve_config_path(path: str | Path | None = None) -> Path:
+    if path is None:
+        path = os.environ.get(CONFIG_ENV_VAR) or DEFAULT_CONFIG_PATH
+    p = Path(path)
+    return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+def load_config(path: str | Path | None = None) -> AppConfig:
+    """Прочитать конфиг и вернуть неизменяемый ``AppConfig``."""
+    config_path = resolve_config_path(path)
+    if not config_path.exists():
+        raise FileNotFoundError(f"Конфиг не найден: {config_path}")
+    with config_path.open("rb") as f:
+        raw = tomllib.load(f)
+
+    data_raw = raw.get("data", {})
+    readings_path = _resolve(data_raw.get("readings_path"))
+    data = DataConfig(
+        source=data_raw.get("source", "demo"),
+        readings_path=readings_path or DataConfig().readings_path,
+        inspections_path=_resolve(data_raw.get("inspections_path")),
+        is_demo=bool(data_raw.get("is_demo", False)),
+        column_mapping=dict(data_raw.get("column_mapping", {})),
+        inspections_column_mapping=dict(data_raw.get("inspections_column_mapping", {})),
+    )
+
+    ranking = RankingConfig(**raw.get("ranking", {}))
+
+    eval_raw = dict(raw.get("evaluation", {}))
+    if "k_values" in eval_raw:
+        eval_raw["k_values"] = tuple(int(k) for k in eval_raw["k_values"])
+    evaluation = EvaluationConfig(**eval_raw)
+
+    art_raw = raw.get("artifacts", {})
+    artifacts = ArtifactsConfig(
+        dir=_resolve(art_raw.get("dir")) or ArtifactsConfig().dir,
+        scope=art_raw.get("scope", "demo"),
+    )
+
+    return AppConfig(
+        seed=int(raw.get("seed", 42)),
+        data=data,
+        ranking=ranking,
+        evaluation=evaluation,
+        artifacts=artifacts,
+        models={name: dict(params) for name, params in raw.get("models", {}).items()},
+        path=config_path,
+    )

@@ -1,0 +1,17 @@
+# Зависимости приложения (их же ставит Streamlit Community Cloud).
+# Версии зафиксированы для воспроизводимости: обновляйте осознанно и одним PR.
+streamlit==1.69.0
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+scipy==1.18.1
+joblib==1.6.0
+shap==0.54.1
+plotly==7.2.0
+pyarrow==26.0.1
+
+# XGBoost: на Linux (Streamlit Cloud, GitHub Actions) ставим CPU-сборку без
+# NVIDIA-библиотек (~25 МБ вместо ~300 МБ). На macOS/Windows обычный пакет.
+# Оба варианта импортируются как `import xgboost`.
+xgboost-cpu==3.5.0 ; sys_platform == "linux"
+xgboost==3.5.0 ; sys_platform != "linux"

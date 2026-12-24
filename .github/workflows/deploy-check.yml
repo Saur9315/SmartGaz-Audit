@@ -1,0 +1,51 @@
+# Проверка перед деплоем на Streamlit Community Cloud.
+# Окружение как на Cloud: Python 3.12 и только requirements.txt (без dev-зависимостей).
+# Streamlit Cloud сам обновляет приложение после push в main; этот workflow
+# заранее показывает, заработает ли оно там.
+name: Deploy check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  streamlit-cloud:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Установка только production-зависимостей
+        run: |
+          pip install -r requirements.txt
+          pip install pytest  # только для запуска smoke-теста, приложению не нужен
+
+      - name: В git нет реальных данных и тяжёлых файлов
+        run: |
+          set -euo pipefail
+          forbidden=$(git ls-files data/raw data/processed | grep -v '/\.gitkeep$' || true)
+          local_models=$(git ls-files models | grep -vE '^models/(\.gitkeep$|demo/)' || true)
+          large=$(git ls-files -z | xargs -0 du -b | awk '$1 > 10*1024*1024 {print $2}')
+          if [ -n "$forbidden$local_models$large" ]; then
+            echo "::error::В репозитории файлы, которых там быть не должно:"
+            printf '%s\n' $forbidden $local_models $large
+            echo "Реальные данные — только в data/raw (в .gitignore), модели на них — в models/local."
+            exit 1
+          fi
+          echo "ok"
+
+      - name: Демо-модели загружаются и метрики воспроизводятся
+        run: python scripts/evaluate.py --model all
+
+      - name: Smoke-тест приложения (все страницы)
+        run: pytest tests/test_app_smoke.py

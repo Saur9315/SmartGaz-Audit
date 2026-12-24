@@ -1,0 +1,52 @@
+# Качество кода: линтер, форматирование, тесты, импорты приложения.
+# Запускается на каждый PR в main и на push в main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12 — основная (локально и на Streamlit Cloud); 3.13/3.14 — на случай,
+        # если Cloud соберёт приложение на более новой версии.
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Установка зависимостей
+        run: pip install -r requirements-dev.txt
+
+      - name: Ruff (линтер)
+        run: ruff check .
+
+      - name: Ruff (форматирование)
+        run: ruff format --check .
+
+      - name: Pytest
+        run: pytest
+
+      - name: Проверка импортов приложения
+        run: |
+          python -m compileall -q app.py app_pages scripts src
+          python -c "import src.ui.state, src.ui.home, src.models.training; print('imports ok')"
