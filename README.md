@@ -63,10 +63,19 @@ python scripts/evaluate.py --model all        # метрики на test + св�
 - **Открытый датасет SGCC** (хищения электроэнергии): положите `data.csv` в `data/raw/sgcc/` и запустите
   `python scripts/train.py --model all --config configs/sgcc.toml`, приложение —
   `SMARTGAS_CONFIG=configs/sgcc.toml streamlit run app.py`.
+- **Реальные данные КБП** (юрлица, обезличены): положите файлы из закрытой папки команды в
+  `data/processed/kbp/` и обучите модели: `python scripts/train.py --model all --config configs/kbp.toml`.
+  Подробности, правила и открытые вопросы: [docs/kbp_data.md](docs/kbp_data.md).
 - **Новый формат:** адаптер в `src/data/adapters/` (см. docstring `__init__.py`).
 
-Реальные данные кладите только в `data/raw/`, модели на них сохраняются в `models/local/`.
-Обе папки в `.gitignore`.
+Реальные данные кладите только в `data/raw/` (оригиналы) и `data/processed/` (обезличенные),
+модели на них сохраняются в `models/local/`. Все три папки в `.gitignore`.
+
+**Какие данные показывает приложение.** При запуске `streamlit run app.py` приложение само находит
+источники, для которых файл данных есть на диске: реальные идут первыми, демо последними. Если
+источников несколько, в боковой панели появляется переключатель «Данные». На Streamlit Cloud реальных
+файлов нет, поэтому публичная ссылка всегда работает на DEMO DATA. Переменная `SMARTGAS_CONFIG`
+закрепляет один источник и отключает переключатель.
 
 ## Деплой на Streamlit Community Cloud
 

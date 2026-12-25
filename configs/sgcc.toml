@@ -9,6 +9,7 @@ seed = 42
 
 [data]
 source = "sgcc"
+title = "SGCC (электроэнергия, открытый датасет)"
 readings_path = "data/raw/sgcc/data.csv"
 # Метки (FLAG) уже внутри data.csv, отдельного файла проверок нет.
 is_demo = false

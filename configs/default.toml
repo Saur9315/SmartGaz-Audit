@@ -5,8 +5,10 @@
 seed = 42
 
 [data]
-# Адаптер источника: demo | csv | sgcc (см. src/data/adapters/).
+# Адаптер источника: demo | csv | sgcc | kbp (см. src/data/adapters/).
 source = "demo"
+# Название источника в интерфейсе (переключатель «Данные» в боковой панели).
+title = "Демо (синтетические данные)"
 readings_path = "data/sample/demo_readings.csv"
 inspections_path = "data/sample/demo_inspections.csv"
 # true: данные синтетические, приложение показывает плашку DEMO DATA.

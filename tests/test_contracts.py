@@ -157,10 +157,27 @@ def _sample_sgcc(tmp_path: Path) -> DataConfig:
 
 
 # Для нового адаптера добавьте сюда функцию, создающую маленький пример исходных данных.
+def _sample_kbp(tmp_path: Path) -> DataConfig:
+    periods = pd.date_range("2024-01-01", periods=14, freq="MS")
+    pd.DataFrame(
+        {
+            "subscriber_id": ["KBP-000001"] * 14 + ["KBP-000002"] * 14,
+            "region": ["Актау"] * 28,
+            "period": list(periods) * 2,
+            "consumption_m3": [100.0] * 28,
+        }
+    ).to_parquet(tmp_path / "readings.parquet", index=False)
+    pd.DataFrame(
+        {"subscriber_id": ["KBP-000001"], "period": [periods[-1]], "activity_type": ["Магазин"]}
+    ).to_parquet(tmp_path / "subscribers.parquet", index=False)
+    return DataConfig(source="kbp", readings_path=tmp_path / "readings.parquet", is_demo=False)
+
+
 ADAPTER_SAMPLES: dict[str, Callable[[Path], DataConfig]] = {
     "demo": _sample_demo,
     "csv": _sample_csv,
     "sgcc": _sample_sgcc,
+    "kbp": _sample_kbp,
 }
 
 

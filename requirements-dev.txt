@@ -3,3 +3,5 @@
 pytest==9.2.0
 ruff==0.17.8
 mypy==2.5.0
+# Чтение Excel (xls и xlsx) в scripts/convert_kbp.py; приложению не нужно.
+python-calamine==0.11.0

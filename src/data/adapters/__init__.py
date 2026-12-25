@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from src.config import DataConfig
-from src.data.adapters import demo, generic_csv, sgcc
+from src.data.adapters import demo, generic_csv, kbp, sgcc
 from src.data.adapters.base import RawData
 
 Adapter = Callable[[DataConfig], RawData]
@@ -21,6 +21,7 @@ ADAPTERS: dict[str, Adapter] = {
     "demo": demo.load,
     "csv": generic_csv.load,
     "sgcc": sgcc.load,
+    "kbp": kbp.load,
 }
 
 
