@@ -133,6 +133,7 @@ def assess(sf: SourceFile, raw: pd.DataFrame) -> FileResult:
         result.excluded = parsed.issues[0] if parsed.issues else "нет строк абонентов"
         return result
     result.fingerprint = fingerprint(parsed.rows)
+    result.notes.extend(parsed.issues)
 
     dates = header_dates(raw)
     folder = sf.folder_period
@@ -271,6 +272,11 @@ def aggregate_310(results: Sequence[FileResult]) -> pd.DataFrame:
     # sum по одним NaN даёт 0: возвращаем NaN, если столбца не было в шаблоне
     present = grouped[[c for c in NUMERIC_310 if c in rows]].count()
     out[present.columns] = out[present.columns].where(present > 0)
+    # Неполный расход по договорам нельзя выдавать за полный месячный итог.
+    if "consumption_m3" in present:
+        out["consumption_m3"] = out["consumption_m3"].where(
+            present["consumption_m3"].eq(grouped.size())
+        )
     return out.reset_index()
 
 
@@ -348,10 +354,10 @@ def year_over_year(readings: pd.DataFrame, id_col: str = "subscriber_id") -> pd.
     active = active.assign(value=readings.loc[active.index, "consumption_m3"])
     parts = []
     for years in (-2, -1, 1, 2):
-        other = active[[id_col, "period", "value"]].assign(
+        other = active[[id_col, "region", "period", "value"]].assign(
             period=active["period"] + pd.DateOffset(years=years)
         )
-        parts.append(active.merge(other, on=[id_col, "period"], suffixes=("", "_other")))
+        parts.append(active.merge(other, on=[id_col, "region", "period"], suffixes=("", "_other")))
     pair = pd.concat(parts, ignore_index=True)
     pair["ratio"] = pair["value"] / pair["value_other"]
     return pair.groupby(["region", "period"])["ratio"].agg(ratio="median", n="size").reset_index()

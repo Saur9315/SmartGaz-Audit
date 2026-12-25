@@ -538,3 +538,78 @@ def test_spike_with_consistent_saldo_is_only_noted():
     kept = conv.check_inflated_months([f], agg)
     assert f.used and any("доначисления" in n for n in f.notes)
     assert len(kept) == len(agg)
+
+
+def test_parse_310_preserves_invalid_consumption_and_withholds_partial_total():
+    """Ноль/пусто допустимы; ошибочное значение не превращается в расход."""
+    raw = sheet_310_1c().iloc[:13].copy()
+    values = [0.0, np.nan, "pending", "1 234,56", 80.0, "pending", float("inf")]
+    accounts = [f"АБВ{i:07d}" for i in (1, 2, 3, 4, 5, 5, 6)]
+    raw = pd.concat(
+        [
+            raw,
+            sheet(
+                [row_at(25, {"A": a, "P": v}) for a, v in zip(accounts, values, strict=True)], 25
+            ),
+        ],
+        ignore_index=True,
+    )
+    parsed = parse_310(raw)
+    assert parsed.rows["consumption_m3"].iloc[:2].tolist() == [0.0, 0.0]
+    assert pd.isna(parsed.rows["consumption_m3"].iloc[2])
+    assert parsed.rows["consumption_m3"].iloc[3] == 1234.56
+    assert pd.isna(parsed.rows["consumption_m3"].iloc[6])
+    assert any("3 строках" in issue for issue in parsed.issues)
+    month = pd.Period("2024-01", freq="M")
+    sf = SourceFile(Path("fiction.xlsx"), "fiction.xlsx", "310", "FICTION", month)
+    result = conv.assess(sf, raw)
+    assert any("3 строках" in note for note in result.notes)
+    monthly = conv.aggregate_310([result]).set_index("account")["consumption_m3"]
+    assert monthly.loc["АБВ0000001"] == 0.0
+    assert pd.isna(monthly.loc["АБВ0000005"])  # 80 + invalid не равно полному расходу 80.
+
+
+def test_year_over_year_scopes_account_to_region():
+    df = pd.DataFrame(
+        [
+            (region, "АБВ9999999", pd.Timestamp(year, 1, 1), volume)
+            for region, volume in [("A", 100.0), ("B", 10.0)]
+            for year in [2024, 2025]
+        ],
+        columns=["region", "account", "period", "consumption_m3"],
+    )
+    out = conv.year_over_year(df, id_col="account")
+    assert len(out) == 4 and out["ratio"].eq(1).all() and out["n"].eq(1).all()
+
+
+def test_stable_regional_consumption_is_not_excluded_by_other_regions():
+    rows = [
+        (
+            region,
+            f"АБВ{i:07d}",
+            pd.Timestamp(year, month, 1),
+            volume,
+            999.0 if region == "A" and year == 2025 else 0.0,
+            0.0,
+        )
+        for i in range(25)
+        for region, volume in [("A", 100.0), ("B", 10.0)]
+        for year, month in [(2024, 1), (2024, 12), (2025, 1)]
+    ]
+    df = pd.DataFrame(
+        rows,
+        columns=[
+            "region",
+            "account",
+            "period",
+            "consumption_m3",
+            "saldo_start_tenge",
+            "saldo_end_tenge",
+        ],
+    )
+    period = pd.Period("2025-01", freq="M")
+    sf = SourceFile(Path("fiction.xlsx"), "fiction.xlsx", "310", "A", period)
+    result = conv.FileResult(sf, period, pd.DataFrame())
+    out = conv.check_inflated_months([result], df)
+    assert result.used
+    pd.testing.assert_frame_equal(out, df)

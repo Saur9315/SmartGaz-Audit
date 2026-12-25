@@ -141,9 +141,20 @@ def parse_310(raw: pd.DataFrame) -> ParsedSheet:
 
     rows, accounts = subscriber_rows(raw, header, account_col)
     out = pd.DataFrame({"account": accounts})
+    invalid_consumption_count = 0
     for name in NUMERIC_310:
         if name in cols:  # в ведомостях 1С пустая ячейка означает 0
-            out[name] = to_number(rows.iloc[:, cols[name]]).fillna(0.0)
+            values = rows.iloc[:, cols[name]]
+            numbers = to_number(values)
+            if name == "consumption_m3":
+                # Ноль, пустая ячейка и ошибочный непустой расход — разные случаи.
+                blank = values.isna() | values.astype("string").str.strip().eq("").fillna(False)
+                numbers = numbers.replace([float("inf"), float("-inf")], float("nan"))
+                invalid = ~blank & numbers.isna()
+                invalid_consumption_count = int(invalid.sum())
+                out[name] = numbers.mask(blank, 0.0)
+            else:
+                out[name] = numbers.fillna(0.0)
     if "charged_tenge" not in out and "charged_tenge_alt" in cols:
         out["charged_tenge"] = to_number(rows.iloc[:, cols["charged_tenge_alt"]]).fillna(0.0)
     out["saldo_start_tenge"] = _balance(
@@ -155,6 +166,10 @@ def parse_310(raw: pd.DataFrame) -> ParsedSheet:
     if "funding_source" in cols:
         out["funding_source"] = to_text(rows.iloc[:, cols["funding_source"]])
     issues = [] if len(out) else ["не найдено ни одной строки с лицевым счётом"]
+    if invalid_consumption_count:
+        issues.append(
+            f"нечисловой расход в {invalid_consumption_count} строках; итог такого счёта за месяц неизвестен"
+        )
     return ParsedSheet(out.reindex(columns=list(COLUMNS_310)), issues, hierarchical)
 
 
