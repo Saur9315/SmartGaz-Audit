@@ -17,13 +17,13 @@
 /.streamlit/                            @Saur9315
 
 # --- Специалист по данным ---
-# /src/data/                            @login
-# /src/features/                        @login
-# /configs/                             @login
+/src/data/                              @Zhas-AI-PM
+/src/features/                          @Zhas-AI-PM
+/configs/                               @Zhas-AI-PM
 
 # --- Специалист по мониторингу ---
-# /src/monitoring/                      @login
-# /app_pages/05_Monitoring.py           @login
+/src/monitoring/                        @Al1askar
+/app_pages/05_Monitoring.py             @Al1askar
 
 # --- Специалист по оценке и интерпретации моделей ---
 # /src/evaluation/                      @login
