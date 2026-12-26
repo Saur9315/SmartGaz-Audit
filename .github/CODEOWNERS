@@ -26,8 +26,8 @@
 /app_pages/05_Monitoring.py             @Al1askar
 
 # --- Специалист по оценке и интерпретации моделей ---
-# /src/evaluation/                      @login
-# /app_pages/04_Model_Performance.py    @login
+/src/evaluation/                        @nurshadow
+/app_pages/04_Model_Performance.py      @nurshadow
 
 # --- Специалист по продукту, интерфейсу и документации ---
 # /app_pages/01_Overview.py             @login
