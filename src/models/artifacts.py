@@ -5,6 +5,7 @@
     models/<scope>/<model_name>/
         model.joblib          # объект RiskModel (вместе с sklearn/xgboost-моделью внутри)
         metadata.json         # тип, дата, датасет, признаки, гиперпараметры, метрики, seed,
+                              # метрики на внедрённых аномалиях (injected),
                               # версии библиотек, эталон для мониторинга
         test_predictions.csv  # score и метки на отложенной выборке (для графиков)
 
@@ -49,6 +50,11 @@ class TrainedArtifact:
     @property
     def metrics(self) -> dict[str, Any]:
         return self.metadata.get("metrics") or {}
+
+    @property
+    def injected(self) -> dict[str, Any]:
+        """Метрики на внедрённых синтетических аномалиях; пусто у артефактов старых версий."""
+        return self.metadata.get("injected") or {}
 
 
 def _package_version(name: str) -> str | None:

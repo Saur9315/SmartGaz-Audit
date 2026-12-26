@@ -2,7 +2,7 @@
   "model_name": "xgboost",
   "display_name": "XGBoost",
   "model_class": "XGBoostModel",
-  "trained_at": "2026-12-23T13:01:45+00:00",
+  "trained_at": "2026-12-26T07:41:20+00:00",
   "seed": 42,
   "dataset": {
     "name": "DEMO DATA (синтетика)",
@@ -91,6 +91,43 @@
         "recall": 0.7666666666666667,
         "lift": 2.6373333333333333
       }
+    }
+  },
+  "injected": {
+    "share": 0.01,
+    "months": 12,
+    "start": "2025-01",
+    "n_stopped": 0,
+    "n": 2000,
+    "n_positive": 15,
+    "base_rate": 0.0075,
+    "pr_auc": 0.08265694534595089,
+    "roc_auc": 0.9473383711167087,
+    "at_k": {
+      "10": {
+        "k_effective": 10,
+        "precision": 0.1,
+        "recall": 0.06666666666666667,
+        "lift": 13.333333333333334
+      },
+      "25": {
+        "k_effective": 25,
+        "precision": 0.12,
+        "recall": 0.2,
+        "lift": 16.0
+      },
+      "50": {
+        "k_effective": 50,
+        "precision": 0.06,
+        "recall": 0.2,
+        "lift": 8.0
+      }
+    },
+    "recall_by_pattern_k": 100,
+    "recall_by_pattern": {
+      "drop": 0.2,
+      "winter_cap": 0.4,
+      "flat": 0.8
     }
   },
   "reference": {

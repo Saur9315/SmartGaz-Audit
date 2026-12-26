@@ -10,7 +10,14 @@ from src.features.engineering import build_features
 from src.models.artifacts import load_artifact, save_artifact
 from src.models.base import ModelNotTrainableError
 from src.models.baseline import RuleBasedModel
-from src.models.predictor import MODEL_REGISTRY, create_model, load_all_trained, rank_subscribers
+from src.models.isolation_forest import IsolationForestModel
+from src.models.predictor import (
+    MODEL_REGISTRY,
+    create_model,
+    load_all_trained,
+    rank_subscribers,
+    stopped_mask,
+)
 from src.models.training import load_pipeline_data, train_model
 
 
@@ -104,6 +111,77 @@ def test_rank_subscribers():
     assert ranked.index.tolist() == ["a", "e", "c", "b", "d"]
     assert ranked[S.PRIORITY].tolist() == [1, 2, 3, 4, 5]
     assert ranked[S.RISK_CATEGORY].tolist() == ["Высокий", "Средний", "Низкий", "Низкий", "Низкий"]
+
+
+def test_stopped_subscribers_go_to_separate_list():
+    scores = pd.Series([0.9, 0.1, 0.5, 0.0, 0.7, 0.95], index=list("abcdef"))
+    stopped = pd.Series([False, False, False, False, False, True], index=list("abcdef"))
+    ranked = rank_subscribers(
+        scores, RankingConfig(high_risk_quantile=0.8, medium_risk_quantile=0.6), stopped
+    )
+    # f с самым высоким score уходит в конец; доли категорий считаются по 5 активным.
+    assert ranked.index.tolist() == ["a", "e", "c", "b", "d", "f"]
+    assert ranked[S.PRIORITY].tolist() == [1, 2, 3, 4, 5, 6]
+    assert ranked[S.RISK_CATEGORY].tolist() == [
+        "Высокий",
+        "Средний",
+        "Низкий",
+        "Низкий",
+        "Низкий",
+        S.STOPPED_CATEGORY,
+    ]
+
+
+def test_stopped_mask():
+    periods = pd.date_range("2025-01-01", periods=6, freq="MS")
+    wide = pd.DataFrame(
+        [
+            [5, 5, 5, 0, 0, 0],  # ноль три месяца подряд
+            [5, 5, 5, np.nan, np.nan, np.nan],  # нет в ведомостях
+            [5, 5, 5, 0, np.nan, 0],  # смешанно: тоже без потребления
+            [5, 5, 5, 0, 0, 1],  # в последнем месяце потребление есть
+        ],
+        index=list("abcd"),
+        columns=periods,
+        dtype=float,
+    )
+    # Истории меньше 15 месяцев: сезонность проверить нельзя, хватает трёх нулевых месяцев.
+    assert stopped_mask(wide, 3).tolist() == [True, True, True, False]
+    assert not stopped_mask(wide, 0).any()  # правило выключено
+    assert not stopped_mask(wide, 10).any()  # месяцев меньше, чем нужно
+
+
+def test_seasonal_zero_is_not_stopped():
+    periods = pd.date_range("2024-01-01", periods=24, freq="MS")
+    winter = [9.0 if p.month in (1, 2, 3, 11, 12) else 0.0 for p in periods]
+    stopped = [9.0] * 21 + [0.0] * 3
+    gone = [9.0] * 6 + [0.0] * 18  # без газа весь последний год
+    absent = [9.0] * 21 + [np.nan] * 3
+    wide = pd.DataFrame([winter, stopped, gone, absent], index=list("wsga"), columns=periods)
+    wide.iloc[0, -3:] = 0.0  # последние 3 месяца ноль, и те же месяцы год назад тоже ноль
+    wide.iloc[0, -15:-12] = 0.0
+    assert stopped_mask(wide, 3).tolist() == [False, True, True, True]
+
+
+def test_isolation_forest_ignores_growth_by_default():
+    X = pd.DataFrame({"dev_seasonal_mean": [-0.5, 0.0, 3.0], "zero_months_12m": [1.0, 0.0, 0.0]})
+    prepared = IsolationForestModel()._prepare(X)
+    assert prepared["dev_seasonal_mean"].tolist() == [-0.5, 0.0, 0.0]
+    assert prepared["zero_months_12m"].tolist() == [1.0, 0.0, 0.0]  # счётчик не трогаем
+    # Модели, сохранённые до появления параметра, обучены без обрезки: её не включаем.
+    old = IsolationForestModel()
+    del old.params["drop_only"]
+    pd.testing.assert_frame_equal(old._prepare(X), X)
+
+
+def test_isolation_forest_growth_is_not_top_anomaly():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"dev_seasonal_mean": rng.normal(0, 0.1, 500)})
+    X.iloc[0, 0], X.iloc[1, 0] = 5.0, -0.9  # резкий рост и резкое падение
+    one_sided = IsolationForestModel().fit(X).score(X)
+    both = IsolationForestModel({"drop_only": False}).fit(X).score(X)
+    assert both.iloc[0] > 0.99  # без обрезки рост — главная аномалия
+    assert one_sided.iloc[0] < 0.9 and one_sided.iloc[1] > 0.99
 
 
 def test_unknown_model_name(config):

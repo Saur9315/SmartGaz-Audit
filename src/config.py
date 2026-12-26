@@ -43,12 +43,18 @@ class RankingConfig:
     k: int = 100
     high_risk_quantile: float = 0.95
     medium_risk_quantile: float = 0.80
+    # Абоненты без потребления (ноль или нет данных) столько последних месяцев подряд уходят из
+    # рейтинга хищений в отдельный список «Нет потребления». 0 — правило выключено.
+    stopped_months: int = 3
 
 
 @dataclass(frozen=True)
 class EvaluationConfig:
     k_values: tuple[int, ...] = (10, 25, 50)
     test_fraction: float = 0.3
+    # Оценка на внедрённых аномалиях (src/evaluation/injection.py): доля абонентов и окно в месяцах.
+    injected_share: float = 0.01
+    injected_months: int = 12
 
 
 @dataclass(frozen=True)

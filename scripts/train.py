@@ -21,7 +21,7 @@ from src.config import load_config
 from src.models.artifacts import save_artifact
 from src.models.base import ModelNotTrainableError
 from src.models.predictor import MODEL_REGISTRY
-from src.models.training import load_pipeline_data, train_model
+from src.models.training import injected_set, load_pipeline_data, train_model
 
 
 def _fmt(value: float | None) -> str:
@@ -57,7 +57,10 @@ def main() -> int:
             + (f", граница {info['split_date']}" if info["split_date"] else "")
         )
     else:
-        print("Меток нет: обучаются только модели без учителя, метрики не считаются.")
+        print(
+            "Меток нет: обучаются только модели без учителя; метрик на проверках нет, "
+            "только на внедрённых аномалиях."
+        )
 
     failed = False
     for name in names:
@@ -75,6 +78,13 @@ def main() -> int:
             at_k = ", ".join(f"P@{k}={_fmt(v['precision'])}" for k, v in m["at_k"].items())
             summary = f" | PR-AUC={_fmt(m['pr_auc'])}, {at_k}"
         print(f"[ok] {result.model.display_name} → {out_dir.relative_to(ROOT)}{summary}")
+        inj = result.metadata["injected"]
+        if inj:
+            at_k = ", ".join(f"P@{k}={_fmt(v['precision'])}" for k, v in inj["at_k"].items())
+            print(f"     на внедрённых аномалиях (не реальные хищения): {at_k}")
+    reason = injected_set(data).reason
+    if reason:
+        print(f"Оценка на внедрённых аномалиях пропущена: {reason}")
     return 1 if failed else 0
 
 

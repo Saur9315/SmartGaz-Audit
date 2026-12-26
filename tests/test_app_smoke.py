@@ -13,6 +13,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from src.config import CONFIG_ENV_VAR, DEFAULT_CONFIG_PATH, PROJECT_ROOT
+from src.data import schema as S
 
 APP = str(PROJECT_ROOT / "app.py")
 PAGES = sorted(
@@ -87,12 +88,15 @@ def _write_kbp_sample(folder: Path, n_subscribers: int = 300) -> None:
     ids = demo["subscriber_id"].drop_duplicates().head(n_subscribers)
     demo = demo[demo["subscriber_id"].isin(ids)]
     period = pd.to_datetime(demo["reading_date"]).dt.to_period("M").dt.to_timestamp()
+    # У первых 5 абонентов три последних месяца без потребления: попадут в «Нет потребления».
+    last3 = period >= period.max() - pd.DateOffset(months=2)
+    no_use = demo["subscriber_id"].isin(ids.head(5)) & last3
     readings = pd.DataFrame(
         {
             "subscriber_id": demo["subscriber_id"],
             "region": demo["region"],
             "period": period,
-            "consumption_m3": demo["consumption"],
+            "consumption_m3": demo["consumption"].where(~no_use, 0.0),
         }
     )
     folder.mkdir(parents=True)
@@ -144,6 +148,8 @@ def test_data_source_switch(tmp_path, monkeypatch):
     for page in PAGES:
         at.switch_page(page).run()
         _assert_ok(at, f"КБП: {page}")
+    at.switch_page("app_pages/02_Risk_Assessment.py").run()
+    assert any(h.value == f"{S.STOPPED_CATEGORY}: 5" for h in at.subheader)
 
     at.selectbox(key="data_source").set_value(str(configs / "default.toml")).run()
     _assert_ok(at, "после переключения на демо")
