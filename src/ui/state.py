@@ -1,19 +1,33 @@
-"""Общий код страниц Streamlit: кэшированная загрузка, выбор модели и K, плашки DEMO.
+"""Общий код страниц Streamlit: кэшированная загрузка, выбор данных, модели и K, плашки DEMO.
 
 Единственное место (вместе с app.py и app_pages/), где импортируется Streamlit.
-Тяжёлые объекты кэшируются один раз на процесс (``st.cache_resource``) и
-считаются read-only: изменять их на страницах нельзя, только копировать.
+Тяжёлые объекты кэшируются один раз на процесс для каждого источника данных
+(``st.cache_resource`` с путём конфига в ключе) и считаются read-only: изменять их на
+страницах нельзя, только копировать.
+
+Источник данных: если задан ``SMARTGAS_CONFIG``, используется только он. Иначе в боковой
+панели можно выбрать любой конфиг, чьи данные есть на компьютере (реальные — первыми).
+На Streamlit Cloud реальных файлов нет, поэтому там всегда демо.
 """
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.config import AppConfig, load_config
+from src.config import (
+    CONFIG_ENV_VAR,
+    DEFAULT_CONFIG_PATH,
+    AppConfig,
+    available_configs,
+    load_config,
+    resolve_config_path,
+)
 from src.data import schema as S
 from src.data.loader import Dataset, load_dataset
 from src.data.preprocessing import PreparedData, prepare
@@ -25,36 +39,70 @@ from src.models.predictor import MODEL_REGISTRY, display_name, load_all_trained,
 
 MODEL_KEY = "model_name"
 K_KEY = "k"
+DATA_KEY = "data_source"
+
+
+def config_options() -> list[str]:
+    """Пути конфигов, между которыми можно переключаться (первый — по умолчанию)."""
+    if os.environ.get(CONFIG_ENV_VAR):
+        return [str(resolve_config_path())]
+    return [str(p) for p in available_configs()] or [str(DEFAULT_CONFIG_PATH)]
+
+
+def selected_config_path() -> str:
+    options = config_options()
+    chosen = st.session_state.get(DATA_KEY)
+    return chosen if chosen in options else options[0]
 
 
 @st.cache_resource
+def _config(path: str) -> AppConfig:
+    return load_config(path)
+
+
 def get_config() -> AppConfig:
-    return load_config()
+    return _config(selected_config_path())
 
 
 @st.cache_resource(show_spinner="Загрузка и проверка данных…")
+def _dataset(path: str) -> Dataset:
+    return load_dataset(_config(path).data)
+
+
 def get_dataset() -> Dataset:
-    return load_dataset(get_config().data)
+    return _dataset(selected_config_path())
 
 
 @st.cache_resource(show_spinner="Подготовка месячных рядов…")
+def _prepared(path: str) -> PreparedData:
+    return prepare(_dataset(path))
+
+
 def get_prepared() -> PreparedData:
-    return prepare(get_dataset())
+    return _prepared(selected_config_path())
 
 
 @st.cache_resource(show_spinner="Расчёт признаков…")
-def get_snapshot() -> pd.DataFrame:
-    """Признаки всех абонентов по всей истории: на них строится текущий рейтинг."""
-    prepared = get_prepared()
+def _snapshot(path: str) -> pd.DataFrame:
+    prepared = _prepared(path)
     return build_features(prepared.wide, prepared.attributes)
 
 
+def get_snapshot() -> pd.DataFrame:
+    """Признаки всех абонентов по всей истории: на них строится текущий рейтинг."""
+    return _snapshot(selected_config_path())
+
+
 @st.cache_resource(show_spinner="Загрузка моделей…")
-def _load_artifacts() -> tuple[dict[str, TrainedArtifact], str | None]:
+def _artifacts(path: str) -> tuple[dict[str, TrainedArtifact], str | None]:
     try:
-        return load_all_trained(get_config()), None
+        return load_all_trained(_config(path)), None
     except Exception as exc:  # битый или несовместимый артефакт не должен ронять приложение
         return {}, f"{type(exc).__name__}: {exc}"
+
+
+def _load_artifacts() -> tuple[dict[str, TrainedArtifact], str | None]:
+    return _artifacts(selected_config_path())
 
 
 def get_artifacts() -> dict[str, TrainedArtifact]:
@@ -102,9 +150,13 @@ def get_active_model(name: str | None = None) -> ActiveModel:
     )
 
 
-@st.cache_data(show_spinner="Ранжирование абонентов…")
 def get_ranking(model_name: str) -> pd.DataFrame:
     """Рейтинг всех абонентов: score, категория, приоритет и поля для таблиц."""
+    return _ranking(selected_config_path(), model_name)
+
+
+@st.cache_data(show_spinner="Ранжирование абонентов…")
+def _ranking(config_path: str, model_name: str) -> pd.DataFrame:
     active = get_active_model(model_name)
     snapshot = get_snapshot()
     ranked = rank_subscribers(active.model.score(snapshot), get_config().ranking)
@@ -119,10 +171,25 @@ def get_ranking(model_name: str) -> pd.DataFrame:
 # --- элементы интерфейса ---
 
 
+def _source_title(path: str) -> str:
+    return _config(path).data.title or Path(path).stem
+
+
 def render_sidebar() -> None:
     config, dataset = get_config(), get_dataset()
     with st.sidebar:
         st.markdown("### Параметры")
+        sources = config_options()
+        if len(sources) > 1:
+            if st.session_state.get(DATA_KEY) not in sources:
+                st.session_state[DATA_KEY] = sources[0]
+            st.selectbox(
+                "Данные",
+                sources,
+                key=DATA_KEY,
+                format_func=_source_title,
+                help="Реальные данные доступны только при запуске на своём компьютере.",
+            )
         options = model_options()
         if st.session_state.get(MODEL_KEY) not in options:
             st.session_state[MODEL_KEY] = options[0]
@@ -131,6 +198,8 @@ def render_sidebar() -> None:
         max_k = max(10, min(1000, n))
         if K_KEY not in st.session_state:
             st.session_state[K_KEY] = min(config.ranking.k, max_k)
+        # после смены источника прежний K может не влезать в новый диапазон
+        st.session_state[K_KEY] = int(min(max(st.session_state[K_KEY], 10), max_k))
         st.slider(
             "Бюджет проверок K",
             min_value=10,
@@ -150,6 +219,12 @@ def render_sidebar() -> None:
 def render_banners() -> None:
     dataset = get_dataset()
     active = get_active_model()
+    if get_config().data.confidential:
+        st.info(
+            "**Реальные данные (обезличены).** Только для работы на своём компьютере: "
+            "не публикуйте скриншоты и выгрузки и не вставляйте их в чаты с ИИ.",
+            icon="🔒",
+        )
     if dataset.is_demo:
         st.info(
             "**DEMO DATA.** Показаны синтетические данные, сгенерированные для демонстрации. "

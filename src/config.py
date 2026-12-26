@@ -5,6 +5,10 @@
 2. переменная окружения ``SMARTGAS_CONFIG``;
 3. ``configs/default.toml``.
 
+Приложение Streamlit без ``SMARTGAS_CONFIG`` предлагает выбрать любой конфиг, чьи данные
+есть на этом компьютере (``available_configs``): локально с реальными данными они
+выбираются по умолчанию, а на Streamlit Cloud их файлов нет и остаётся демо.
+
 Относительные пути внутри конфига считаются от корня репозитория.
 """
 
@@ -17,7 +21,8 @@ from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "default.toml"
+CONFIG_DIR = PROJECT_ROOT / "configs"
+DEFAULT_CONFIG_PATH = CONFIG_DIR / "default.toml"
 CONFIG_ENV_VAR = "SMARTGAS_CONFIG"
 
 
@@ -29,6 +34,8 @@ class DataConfig:
     is_demo: bool = True
     column_mapping: dict[str, str] = field(default_factory=dict)
     inspections_column_mapping: dict[str, str] = field(default_factory=dict)
+    title: str = ""  # название источника в интерфейсе («Демо», «КБП (реальные данные)»)
+    confidential: bool = False  # реальные данные: приложение напоминает о конфиденциальности
 
 
 @dataclass(frozen=True)
@@ -100,6 +107,8 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         is_demo=bool(data_raw.get("is_demo", False)),
         column_mapping=dict(data_raw.get("column_mapping", {})),
         inspections_column_mapping=dict(data_raw.get("inspections_column_mapping", {})),
+        title=str(data_raw.get("title", "")),
+        confidential=bool(data_raw.get("confidential", False)),
     )
 
     ranking = RankingConfig(**raw.get("ranking", {}))
@@ -124,3 +133,20 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         models={name: dict(params) for name, params in raw.get("models", {}).items()},
         path=config_path,
     )
+
+
+def available_configs(config_dir: Path | None = None) -> list[Path]:
+    """Конфиги, чьи данные есть на этом компьютере: сначала реальные, затем демо.
+
+    Битые конфиги и конфиги без файла данных пропускаются.
+    """
+    directory = config_dir or CONFIG_DIR
+    found: list[tuple[bool, str, Path]] = []
+    for path in sorted(directory.glob("*.toml")):
+        try:
+            cfg = load_config(path)
+        except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError):
+            continue
+        if cfg.data.readings_path.exists():
+            found.append((cfg.data.is_demo, path.name, path))
+    return [path for *_, path in sorted(found)]

@@ -1,0 +1,62 @@
+# SmartGas Audit: реальные данные КБП (коммунально-бытовые потребители), только локально.
+#
+# 1. Сконвертировать выгрузку Excel в обезличенный Parquet (результат в data/processed/kbp/):
+#      python scripts/convert_kbp.py --source "<папка, где лежат «310 КБП» и «501 КБП»>"
+# 2. Обучить модели (артефакты в models/local/kbp/, в git не попадают):
+#      python scripts/train.py --model all --config configs/kbp.toml
+# 3. Запустить приложение: если файлы на месте, в боковой панели появится «Данные: КБП».
+#      streamlit run app.py
+#
+# Результатов проверок в выгрузке нет, поэтому XGBoost и Precision@K недоступны:
+# ранжируют правила baseline и Isolation Forest.
+
+seed = 42
+
+[data]
+source = "kbp"
+title = "КБП (реальные данные)"
+readings_path = "data/processed/kbp/readings.parquet"
+is_demo = false
+# Конфиденциальные данные: приложение напоминает не публиковать скриншоты и выгрузки.
+confidential = true
+
+[ranking]
+k = 100
+high_risk_quantile = 0.95
+medium_risk_quantile = 0.80
+
+[evaluation]
+# Пригодится, когда появятся результаты проверок.
+k_values = [50, 100, 500]
+test_fraction = 0.3
+
+[artifacts]
+dir = "models"
+scope = "local/kbp"
+
+[models.baseline]
+weight_drop = 0.4
+weight_hist_deviation = 0.3
+weight_seasonal = 0.3
+
+[models.isolation_forest]
+n_estimators = 300
+max_samples = 256
+contamination = "auto"
+features = [
+  "dev_hist_mean",
+  "dev_seasonal_mean",
+  "n_anomalous_months_12m",
+  "peer_deviation",
+  "zero_months_12m",
+  "seasonal_amplitude_change",
+]
+
+[models.xgboost]
+n_estimators = 300
+max_depth = 3
+learning_rate = 0.05
+subsample = 0.8
+colsample_bytree = 0.8
+min_child_weight = 2
+scale_pos_weight = "auto"

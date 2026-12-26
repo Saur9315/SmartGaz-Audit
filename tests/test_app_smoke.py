@@ -1,16 +1,18 @@
 """Smoke-тесты приложения: каждая страница рендерится без исключений.
 
 Используют закоммиченные DEMO DATA и артефакты models/demo, то же, что увидит
-Streamlit Community Cloud. Отдельно проверяется DEMO MODE (нет моделей, нет меток).
+Streamlit Community Cloud. Отдельно проверяются DEMO MODE (нет моделей, нет меток)
+и переключатель источника данных (реальные данные КБП локально + демо).
 """
 
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from src.config import CONFIG_ENV_VAR, PROJECT_ROOT
+from src.config import CONFIG_ENV_VAR, DEFAULT_CONFIG_PATH, PROJECT_ROOT
 
 APP = str(PROJECT_ROOT / "app.py")
 PAGES = sorted(
@@ -33,7 +35,8 @@ def _assert_ok(at: AppTest, where: str) -> None:
 
 @pytest.fixture
 def default_config(monkeypatch):
-    monkeypatch.delenv(CONFIG_ENV_VAR, raising=False)
+    # Явно демо: даже если у разработчика лежат реальные данные, тесты их не подхватят.
+    monkeypatch.setenv(CONFIG_ENV_VAR, str(DEFAULT_CONFIG_PATH))
 
 
 def test_core_pages_exist():
@@ -76,3 +79,77 @@ def test_demo_mode_without_models_and_labels(tmp_path, monkeypatch):
         at.switch_page(page).run()
         _assert_ok(at, f"DEMO MODE: {page}")
     st.cache_resource.clear()
+
+
+def _write_kbp_sample(folder: Path, n_subscribers: int = 300) -> None:
+    """Файлы в формате scripts/convert_kbp.py, собранные из DEMO DATA (не реальные данные)."""
+    demo = pd.read_csv(PROJECT_ROOT / "data" / "sample" / "demo_readings.csv")
+    ids = demo["subscriber_id"].drop_duplicates().head(n_subscribers)
+    demo = demo[demo["subscriber_id"].isin(ids)]
+    period = pd.to_datetime(demo["reading_date"]).dt.to_period("M").dt.to_timestamp()
+    readings = pd.DataFrame(
+        {
+            "subscriber_id": demo["subscriber_id"],
+            "region": demo["region"],
+            "period": period,
+            "consumption_m3": demo["consumption"],
+        }
+    )
+    folder.mkdir(parents=True)
+    readings.to_parquet(folder / "readings.parquet", index=False)
+    subscribers = pd.DataFrame(
+        {
+            "subscriber_id": demo["subscriber_id"],
+            "period": period,
+            "activity_type": demo["subscriber_type"],
+        }
+    )
+    subscribers.to_parquet(folder / "subscribers.parquet", index=False)
+
+
+def test_data_source_switch(tmp_path, monkeypatch):
+    """Локально с файлами КБП: они выбраны по умолчанию, демо доступно в переключателе."""
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    demo_readings = (PROJECT_ROOT / "data" / "sample" / "demo_readings.csv").as_posix()
+    demo_inspections = (PROJECT_ROOT / "data" / "sample" / "demo_inspections.csv").as_posix()
+    (configs / "default.toml").write_text(
+        f'[data]\nsource = "demo"\ntitle = "Демо"\nreadings_path = "{demo_readings}"\n'
+        f'inspections_path = "{demo_inspections}"\nis_demo = true\n'
+        f'[artifacts]\ndir = "{(PROJECT_ROOT / "models").as_posix()}"\nscope = "demo"\n',
+        encoding="utf-8",
+    )
+    kbp_dir = tmp_path / "kbp"
+    _write_kbp_sample(kbp_dir)
+    (configs / "kbp.toml").write_text(
+        f'[data]\nsource = "kbp"\ntitle = "КБП"\n'
+        f'readings_path = "{(kbp_dir / "readings.parquet").as_posix()}"\n'
+        f"is_demo = false\nconfidential = true\n"
+        f'[artifacts]\ndir = "{tmp_path.as_posix()}/models"\nscope = "kbp"\n',
+        encoding="utf-8",
+    )
+    (configs / "missing.toml").write_text(  # данных нет на компьютере: в списке не появится
+        '[data]\nsource = "csv"\nreadings_path = "/nonexistent/readings.csv"\n', encoding="utf-8"
+    )
+    monkeypatch.delenv(CONFIG_ENV_VAR, raising=False)
+    monkeypatch.setattr("src.config.CONFIG_DIR", configs)
+
+    at = _fresh_app()
+    _assert_ok(at, "главная (КБП)")
+    source = at.selectbox(key="data_source")
+    assert source.options == ["КБП", "Демо"]  # подписи из [data].title, реальные — первыми
+    assert Path(source.value).name == "kbp.toml"  # реальные данные — по умолчанию
+    assert any("Реальные данные" in i.value for i in at.info)
+    assert not any("DEMO DATA" in i.value for i in at.info)
+    for page in PAGES:
+        at.switch_page(page).run()
+        _assert_ok(at, f"КБП: {page}")
+
+    at.selectbox(key="data_source").set_value(str(configs / "default.toml")).run()
+    _assert_ok(at, "после переключения на демо")
+    assert any("DEMO DATA" in i.value for i in at.info)
+    for page in PAGES:
+        at.switch_page(page).run()
+        _assert_ok(at, f"демо после переключения: {page}")
+    st.cache_resource.clear()
+    st.cache_data.clear()

@@ -26,7 +26,11 @@ python scripts/evaluate.py --model all       # метрики + сверка с 
 среза → модель (`RiskModel`) → рейтинг → страницы Streamlit.
 
 - `src/data/`: `schema.py` (каноническая схема), `adapters/` (реестр `ADAPTERS`), `validator.py`,
-  `preprocessing.py`, `synthetic.py` (генератор DEMO DATA).
+  `preprocessing.py`, `synthetic.py` (генератор DEMO DATA), `kbp/` (конвертер реальных выгрузок
+  КБП из Excel в обезличенный Parquet; запуск `scripts/convert_kbp.py`, описание `docs/kbp_data.md`).
+- Источник данных приложения: `available_configs()` в `src/config.py` перечисляет конфиги, у которых
+  файл данных есть на диске (реальные первыми); `SMARTGAS_CONFIG` закрепляет один. Кэши в
+  `src/ui/state.py` привязаны к пути конфига.
 - `src/features/engineering.py`: реестр `FEATURES`; признак получает историю только до `as_of`.
 - `src/models/`: `base.py` (`RiskModel`: `fit`, `score` в [0, 1], `explain`), три модели,
   `predictor.py` (реестр `MODEL_REGISTRY`, ранжирование), `artifacts.py`, `training.py` (общий
@@ -49,7 +53,10 @@ python scripts/evaluate.py --model all       # метрики + сверка с 
 - Никаких утечек из будущего: признаки только по месяцам до даты среза; разбиение по умолчанию по времени.
 - Никаких выдуманных результатов: метрики только из кода, SHAP только для моделей с `explanation_kind = "shap"`,
   синтетика всегда помечена DEMO DATA, при отсутствии модели — DEMO MODE.
-- Реальные данные абонентов не коммитить и не выводить: только `data/raw/` и `models/local/` (в `.gitignore`).
+- Реальные данные абонентов не коммитить и не выводить: только `data/raw/`, `data/processed/` и
+  `models/local/` (в `.gitignore`). ИИ-ассистент смотрит в реальных данных только названия колонок,
+  число строк и агрегаты, не печатает значения; таблицу соответствий `data/raw/kbp/id_map.csv` не
+  читает. В тестах только синтетические листы.
 - Если изменение влияет на данные/признаки/модели — переобучить демо-модели (`scripts/train.py --model all`),
   иначе упадёт `deploy-check` в CI.
 - Тексты интерфейса и сообщения об ошибках на русском; код, имена и идентификаторы на английском.
