@@ -37,6 +37,9 @@ INSPECTIONS_REQUIRED = (SUBSCRIBER_ID, VIOLATION_LABEL)
 INSPECTIONS_OPTIONAL = (INSPECTION_DATE,)
 
 RISK_CATEGORIES = ("Высокий", "Средний", "Низкий")
+# Абоненты без потребления последние месяцы: отдельный список «проверить статус договора»,
+# в рейтинг хищений не входят (см. stopped_mask в src/models/predictor.py).
+STOPPED_CATEGORY = "Нет потребления"
 
 # Словарь данных: показывается в приложении и README.
 DATA_DICTIONARY: dict[str, str] = {

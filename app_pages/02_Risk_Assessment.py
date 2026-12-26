@@ -14,6 +14,9 @@ k = state.budget_k()
 active = state.get_active_model()
 ranking = state.get_ranking(active.name)
 dataset = state.get_dataset()
+# Абоненты без потребления идут отдельным списком внизу страницы, в рейтинг хищений не входят.
+is_stopped = ranking[S.RISK_CATEGORY] == S.STOPPED_CATEGORY
+stopped, ranking = ranking[is_stopped], ranking[~is_stopped]
 
 st.caption(
     f"Модель: **{active.title}**. Абоненты отсортированы по Risk Score; приоритет 1 — проверить первым. "
@@ -88,3 +91,42 @@ st.caption(
     "Risk Score — приоритет проверки, а не вероятность хищения. Падение потребления может "
     "иметь законные причины (отъезд, смена жильцов): итоговое решение принимает контролёр."
 )
+
+if regions:
+    stopped = stopped[stopped[S.REGION].isin(regions)]
+if types:
+    stopped = stopped[stopped[S.SUBSCRIBER_TYPE].isin(types)]
+if len(stopped):
+    months = state.get_config().ranking.stopped_months
+    st.subheader(f"{S.STOPPED_CATEGORY}: {len(stopped):,}".replace(",", " "))
+    st.caption(
+        f"Абоненты без потребления последние {months} мес. подряд (ноль или нет в ведомости). "
+        "Обычно это закрытый объект или отключение, реже полный обход счётчика. В рейтинг "
+        "хищений они не входят, чтобы не вытеснять умеренные занижения: проверьте статус договора."
+    )
+    stopped_table = (
+        stopped.reset_index()[[S.SUBSCRIBER_ID, S.REGION, S.SUBSCRIBER_TYPE, "mean_12m"]]
+        .rename(
+            columns={
+                S.SUBSCRIBER_ID: "Subscriber ID",
+                S.REGION: "Регион",
+                S.SUBSCRIBER_TYPE: "Тип",
+                "mean_12m": "Среднее за 12 мес.",
+            }
+        )
+        .sort_values("Среднее за 12 мес.", ascending=False)
+    )
+    with st.expander("Список абонентов без потребления"):
+        st.dataframe(
+            stopped_table,
+            hide_index=True,
+            width="stretch",
+            column_config={"Среднее за 12 мес.": st.column_config.NumberColumn(format="%.1f")},
+        )
+        st.download_button(
+            "Скачать список (CSV)",
+            stopped_table.to_csv(index=False).encode("utf-8-sig"),
+            file_name="smartgas_no_consumption.csv",
+            mime="text/csv",
+            key="download_stopped",
+        )

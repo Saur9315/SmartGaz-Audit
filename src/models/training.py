@@ -8,11 +8,14 @@
   (при разбиении по времени), то есть без данных тестового периода.
 
 Оценка всегда на test-проверках, одинаковая для всех моделей, поэтому их можно сравнивать.
+Дополнительно, с метками или без, каждая модель оценивается на внедрённых синтетических
+аномалиях (``evaluate_injected``, ключ ``injected`` в metadata.json): это единственная
+возможная оценка на реальных данных без результатов проверок.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -22,12 +25,13 @@ from src.config import PROJECT_ROOT, AppConfig
 from src.data import schema as S
 from src.data.loader import Dataset, load_dataset
 from src.data.preprocessing import PreparedData, prepare
+from src.evaluation.injection import Injection, inject_anomalies, recall_by_pattern
 from src.evaluation.metrics import evaluate_ranking
 from src.evaluation.validation import LabeledExamples, Split, make_examples, split_examples
 from src.features.engineering import build_features, feature_descriptions
 from src.models.artifacts import library_versions, utc_now
 from src.models.base import ModelNotTrainableError, RiskModel
-from src.models.predictor import create_model
+from src.models.predictor import create_model, stopped_mask
 from src.monitoring.drift import build_profile
 
 
@@ -41,6 +45,15 @@ def _relative(path: Path | None) -> Path | None:
 
 
 @dataclass
+class InjectedSet:
+    """Внедрённые аномалии и признаки на конец данных; общие для всех моделей одного запуска."""
+
+    injection: Injection | None
+    snapshot: pd.DataFrame | None
+    reason: str = ""  # почему внедрить нельзя (мало месяцев и т. п.)
+
+
+@dataclass
 class PipelineData:
     config: AppConfig
     dataset: Dataset
@@ -48,6 +61,7 @@ class PipelineData:
     examples: LabeledExamples | None
     split: Split | None
     test_fraction: float
+    injected: InjectedSet | None = field(default=None, repr=False)  # кэш injected_set()
 
     @property
     def reference_as_of(self) -> pd.Timestamp | None:
@@ -109,6 +123,48 @@ def evaluate_on_test(model: RiskModel, data: PipelineData) -> tuple[dict, pd.Dat
     return metrics, predictions.reset_index(drop=True)
 
 
+def injected_set(data: PipelineData) -> InjectedSet:
+    """Внедрить аномалии (один раз на запуск) и посчитать признаки на конец данных."""
+    if data.injected is None:
+        ev = data.config.evaluation
+        try:
+            injection = inject_anomalies(
+                data.prepared.wide, ev.injected_share, ev.injected_months, data.config.seed
+            )
+        except ValueError as exc:
+            data.injected = InjectedSet(None, None, str(exc))
+        else:
+            snapshot = build_features(injection.wide, data.prepared.attributes)
+            data.injected = InjectedSet(injection, snapshot)
+    return data.injected
+
+
+def evaluate_injected(model: RiskModel, data: PipelineData) -> dict[str, Any]:
+    """Метрики на внедрённых синтетических аномалиях (не на реальных хищениях).
+
+    Оценивается итоговый рейтинг, как в приложении: абоненты без потребления
+    (``stopped_mask``) в него не входят и ставятся в конец.
+    Пустой словарь, если внедрить нельзя (причина в ``injected_set(data).reason``).
+    """
+    injected = injected_set(data)
+    if injected.injection is None or injected.snapshot is None:
+        return {}
+    ev, ranking = data.config.evaluation, data.config.ranking
+    stopped = stopped_mask(injected.injection.wide, ranking.stopped_months)
+    scores = model.score(injected.snapshot).where(~stopped.reindex(injected.snapshot.index), -1.0)
+    labels = injected.injection.labels.reindex(scores.index)
+    k = ranking.k
+    return {
+        "share": ev.injected_share,
+        "months": ev.injected_months,
+        "start": injected.injection.start.strftime("%Y-%m"),
+        "n_stopped": int(stopped.sum()),
+        **evaluate_ranking(labels, scores, ev.k_values),
+        "recall_by_pattern_k": k,
+        "recall_by_pattern": recall_by_pattern(injected.injection, scores, k),
+    }
+
+
 def train_model(name: str, data: PipelineData) -> TrainResult:
     config = data.config
     model = create_model(name, config)
@@ -156,6 +212,7 @@ def train_model(name: str, data: PipelineData) -> TrainResult:
             **(data.split.describe() if data.split is not None else {"strategy": None}),
         },
         "metrics": metrics,
+        "injected": evaluate_injected(model, data),
         "reference": reference,
         "reference_as_of": data.reference_as_of,
         "library_versions": library_versions(),

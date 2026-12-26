@@ -2,7 +2,7 @@
   "model_name": "isolation_forest",
   "display_name": "Isolation Forest",
   "model_class": "IsolationForestModel",
-  "trained_at": "2026-12-23T13:01:45+00:00",
+  "trained_at": "2026-12-26T07:41:20+00:00",
   "seed": 42,
   "dataset": {
     "name": "DEMO DATA (синтетика)",
@@ -42,7 +42,8 @@
       "peer_deviation",
       "zero_months_12m",
       "seasonal_amplitude_change"
-    ]
+    ],
+    "drop_only": true
   },
   "training": {
     "kind": "subscriber_snapshot",
@@ -58,27 +59,64 @@
     "n": 172,
     "n_positive": 30,
     "base_rate": 0.1744186046511628,
-    "pr_auc": 0.5172637874226937,
-    "roc_auc": 0.8985915492957747,
+    "pr_auc": 0.7166607710418305,
+    "roc_auc": 0.956924882629108,
     "at_k": {
       "10": {
         "k_effective": 10,
-        "precision": 0.6,
-        "recall": 0.2,
-        "lift": 3.44
+        "precision": 0.7,
+        "recall": 0.23333333333333334,
+        "lift": 4.013333333333333
       },
       "25": {
         "k_effective": 25,
-        "precision": 0.52,
-        "recall": 0.43333333333333335,
-        "lift": 2.981333333333333
+        "precision": 0.8,
+        "recall": 0.6666666666666666,
+        "lift": 4.586666666666667
       },
       "50": {
         "k_effective": 50,
-        "precision": 0.56,
-        "recall": 0.9333333333333333,
-        "lift": 3.210666666666667
+        "precision": 0.58,
+        "recall": 0.9666666666666667,
+        "lift": 3.325333333333333
       }
+    }
+  },
+  "injected": {
+    "share": 0.01,
+    "months": 12,
+    "start": "2025-01",
+    "n_stopped": 0,
+    "n": 2000,
+    "n_positive": 15,
+    "base_rate": 0.0075,
+    "pr_auc": 0.19587345787679666,
+    "roc_auc": 0.9714189756507137,
+    "at_k": {
+      "10": {
+        "k_effective": 10,
+        "precision": 0.4,
+        "recall": 0.26666666666666666,
+        "lift": 53.333333333333336
+      },
+      "25": {
+        "k_effective": 25,
+        "precision": 0.16,
+        "recall": 0.26666666666666666,
+        "lift": 21.333333333333336
+      },
+      "50": {
+        "k_effective": 50,
+        "precision": 0.16,
+        "recall": 0.5333333333333333,
+        "lift": 21.333333333333336
+      }
+    },
+    "recall_by_pattern_k": 100,
+    "recall_by_pattern": {
+      "drop": 1.0,
+      "winter_cap": 0.2,
+      "flat": 1.0
     }
   },
   "reference": {
@@ -220,7 +258,7 @@
       "__risk_score__": {
         "edges": [
           0.10045000000000001,
-          0.20040000000000002,
+          0.20080000000000003,
           0.30035,
           0.40030000000000004,
           0.50025,
@@ -242,7 +280,7 @@
           0.1
         ],
         "missing_share": 0.0,
-        "mean": 0.50025
+        "mean": 0.5009987499999999
       }
     }
   },

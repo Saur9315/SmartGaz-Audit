@@ -6,6 +6,9 @@
 Скрипт заново строит признаки и разбиение (с теми же test_fraction и seed, что при
 обучении), считает метрики и сверяет их с metadata.json. Если всё совпадает,
 эксперимент воспроизводим.
+
+Метрики на внедрённых синтетических аномалиях (src/evaluation/injection.py) считаются
+и сверяются для всех моделей, в том числе на данных без меток.
 """
 
 from __future__ import annotations
@@ -22,8 +25,9 @@ import pandas as pd
 
 from src.config import load_config
 from src.evaluation.metrics import metrics_table
+from src.models.artifacts import to_jsonable
 from src.models.predictor import MODEL_REGISTRY, load_trained
-from src.models.training import evaluate_on_test, load_pipeline_data
+from src.models.training import evaluate_injected, evaluate_on_test, load_pipeline_data
 
 
 def _same(a: object, b: object) -> bool:
@@ -59,7 +63,7 @@ def main() -> int:
     )
     fingerprint = data.dataset.fingerprint()
 
-    results, ok = {}, True
+    results, injected, ok = {}, {}, True
     for name, artifact in artifacts.items():
         for w in artifact.warnings:
             print(f"[внимание] {w}")
@@ -67,9 +71,21 @@ def main() -> int:
             print(
                 f"[внимание] {name}: обучена на другой версии данных ({artifact.metadata['dataset']['fingerprint']} ≠ {fingerprint})."
             )
+        inj = to_jsonable(evaluate_injected(artifact.model, data))
+        if inj and not artifact.injected:
+            print(
+                f"{name}: в metadata.json нет оценки на внедрённых аномалиях — переобучите модель."
+            )
+        elif inj:
+            injected[artifact.model.display_name] = inj
+            same = _same(inj, artifact.injected)
+            ok = ok and same
+            print(
+                f"{name}: внедрённые аномалии {'совпадают с metadata.json ✓' if same else 'НЕ совпадают с metadata.json ✗'}"
+            )
         metrics, _ = evaluate_on_test(artifact.model, data)
         if not metrics:
-            print(f"{name}: нет меток, оценка невозможна.")
+            print(f"{name}: нет меток, оценка на проверках невозможна.")
             continue
         results[artifact.model.display_name] = metrics
         same = _same(metrics, artifact.metrics)
@@ -85,6 +101,14 @@ def main() -> int:
         )
         with pd.option_context("display.float_format", "{:.3f}".format, "display.width", 200):
             print(metrics_table(results).T.to_string())
+    if injected:
+        first = next(iter(injected.values()))
+        print(
+            f"\nВнедрённые аномалии (синтетические, не реальные хищения): {first['n_positive']} "
+            f"из {first['n']} абонентов, окно {first['months']} мес. с {first['start']}\n"
+        )
+        with pd.option_context("display.float_format", "{:.3f}".format, "display.width", 200):
+            print(metrics_table(injected).T.to_string())
     return 0 if ok else 2
 
 

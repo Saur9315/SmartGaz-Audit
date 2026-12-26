@@ -35,7 +35,13 @@ from src.features.engineering import build_features
 from src.models.artifacts import TrainedArtifact
 from src.models.base import RiskModel
 from src.models.baseline import RuleBasedModel
-from src.models.predictor import MODEL_REGISTRY, display_name, load_all_trained, rank_subscribers
+from src.models.predictor import (
+    MODEL_REGISTRY,
+    display_name,
+    load_all_trained,
+    rank_subscribers,
+    stopped_mask,
+)
 
 MODEL_KEY = "model_name"
 K_KEY = "k"
@@ -159,8 +165,11 @@ def get_ranking(model_name: str) -> pd.DataFrame:
 def _ranking(config_path: str, model_name: str) -> pd.DataFrame:
     active = get_active_model(model_name)
     snapshot = get_snapshot()
-    ranked = rank_subscribers(active.model.score(snapshot), get_config().ranking)
-    attrs = get_prepared().attributes
+    cfg = get_config().ranking
+    prepared = get_prepared()
+    stopped = stopped_mask(prepared.wide, cfg.stopped_months)
+    ranked = rank_subscribers(active.model.score(snapshot), cfg, stopped)
+    attrs = prepared.attributes
     ranked[S.REGION] = attrs[S.REGION].reindex(ranked.index)
     ranked[S.SUBSCRIBER_TYPE] = attrs[S.SUBSCRIBER_TYPE].reindex(ranked.index)
     ranked["consumption_change"] = snapshot["dev_seasonal_mean"].reindex(ranked.index)

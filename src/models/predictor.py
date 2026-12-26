@@ -56,23 +56,59 @@ def load_all_trained(config: AppConfig) -> dict[str, TrainedArtifact]:
     return result
 
 
-def rank_subscribers(scores: pd.Series, ranking: RankingConfig) -> pd.DataFrame:
+def stopped_mask(wide: pd.DataFrame, months: int) -> pd.Series:
+    """Абоненты, прекратившие потребление: ноль или нет данных все последние ``months`` месяцев.
+
+    Обычно это закрытый объект или отключение, реже полный обход счётчика. Такие абоненты
+    вытесняют из начала рейтинга умеренные занижения, поэтому идут отдельным списком.
+
+    Сезонные абоненты в список не попадают: если за последний год потребление было, а в те же
+    месяцы год назад тоже был ноль, то ноль сейчас — их обычный режим (например, только отопление).
+    """
+    if months <= 0 or wide.shape[1] < months:
+        return pd.Series(False, index=wide.index, name="stopped")
+    recent = wide.iloc[:, -months:]
+    no_use = (recent.fillna(0.0) <= 0).all(axis=1)
+    if wide.shape[1] >= months + 12:
+        absent = recent.isna().all(axis=1)
+        used_last_year = (wide.iloc[:, -12:] > 0).any(axis=1)
+        used_same_months = (wide.iloc[:, -(months + 12) : -12] > 0).any(axis=1)
+        seasonal = ~absent & used_last_year & ~used_same_months
+        no_use &= ~seasonal
+    return no_use.rename("stopped")
+
+
+def rank_subscribers(
+    scores: pd.Series, ranking: RankingConfig, stopped: pd.Series | None = None
+) -> pd.DataFrame:
     """Отсортировать абонентов по риску и присвоить категорию и приоритет проверки.
 
     Категории по рангу: верхние (1 − high_risk_quantile) абонентов получают «Высокий»,
     следующие до (1 − medium_risk_quantile) — «Средний». Абонент с нулевым score
     всегда «Низкий»: для него нет ни одного сигнала риска.
+
+    Абоненты из ``stopped`` (см. ``stopped_mask``) идут в конце с категорией
+    ``S.STOPPED_CATEGORY`` и в доли категорий риска не входят.
     """
     df = scores.rename(S.RISK_SCORE).to_frame().sort_index()
     df = df.sort_values(S.RISK_SCORE, ascending=False, kind="stable")
+    is_stopped = (
+        np.zeros(len(df), dtype=bool)
+        if stopped is None
+        else stopped.reindex(df.index, fill_value=False).to_numpy(dtype=bool)
+    )
+    df = pd.concat([df[~is_stopped], df[is_stopped]])
+    is_stopped = np.sort(is_stopped)  # после перестановки: сначала False, потом True
     n = len(df)
+    n_active = n - int(is_stopped.sum())
     priority = np.arange(1, n + 1)
-    n_high = math.ceil((1 - ranking.high_risk_quantile) * n)
-    n_medium = math.ceil((1 - ranking.medium_risk_quantile) * n)
+    n_high = math.ceil((1 - ranking.high_risk_quantile) * n_active)
+    n_medium = math.ceil((1 - ranking.medium_risk_quantile) * n_active)
     category = np.where(
         priority <= n_high, "Высокий", np.where(priority <= n_medium, "Средний", "Низкий")
     )
     category = np.where(df[S.RISK_SCORE].to_numpy() <= 0, "Низкий", category)
+    category = np.where(is_stopped, S.STOPPED_CATEGORY, category)
     df[S.RISK_CATEGORY] = category
     df[S.PRIORITY] = priority
     df.index.name = S.SUBSCRIBER_ID

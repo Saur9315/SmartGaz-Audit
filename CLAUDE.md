@@ -36,7 +36,8 @@ python scripts/evaluate.py --model all       # метрики + сверка с 
   `predictor.py` (реестр `MODEL_REGISTRY`, ранжирование), `artifacts.py`, `training.py` (общий
   пайплайн для train/evaluate).
 - `src/evaluation/`: метрики @K и PR-AUC; разбиение train/test по времени (или по абонентам, если
-  у проверок нет дат).
+  у проверок нет дат); `injection.py`: оценка на внедрённых синтетических аномалиях (ключ `injected`
+  в metadata.json; единственная оценка на данных без меток, подписывать «не реальные хищения»).
 - `src/monitoring/`: PSI-дрейф относительно эталона из `metadata.json`, качество во времени.
 - `src/visualization/charts.py`: Plotly-графики в едином стиле. `src/ui/`: общий код страниц.
 - `app.py`: навигация и боковая панель; страницы `app_pages/NN_*.py` подключаются автоматически
