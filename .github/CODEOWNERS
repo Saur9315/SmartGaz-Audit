@@ -30,13 +30,13 @@
 /app_pages/04_Model_Performance.py      @nurshadow
 
 # --- Специалист по продукту, интерфейсу и документации ---
-# /app_pages/01_Overview.py             @login
-# /app_pages/02_Risk_Assessment.py      @login
-# /app_pages/03_Subscriber_Details.py   @login
-# /src/visualization/                   @login
-# /src/ui/home.py                       @login
-# /docs/                                @login
-# /README.md                            @login
+/app_pages/01_Overview.py               @t7301111
+/app_pages/02_Risk_Assessment.py        @t7301111
+/app_pages/03_Subscriber_Details.py     @t7301111
+/src/visualization/                     @t7301111
+/src/ui/home.py                         @t7301111
+/docs/                                  @t7301111
+/README.md                              @t7301111
 
 # --- Замороженные контракты: меняются только с ревью техлида (стоят последними, чтобы перекрыть зоны) ---
 /src/data/schema.py                     @Saur9315
