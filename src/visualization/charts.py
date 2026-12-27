@@ -46,7 +46,8 @@ def style(fig: go.Figure, height: int = 340, x_title: str = "", y_title: str = "
         font={"family": FONT, "color": INK, "size": 13},
         paper_bgcolor=SURFACE,
         plot_bgcolor=SURFACE,
-        margin={"l": 8, "r": 16, "t": 36, "b": 8},
+        # t: место под панелью кнопок Plotly, чтобы легенда не заходила под неё.
+        margin={"l": 8, "r": 16, "t": 64, "b": 8},
         legend={
             "orientation": "h",
             "yanchor": "bottom",
@@ -63,8 +64,11 @@ def style(fig: go.Figure, height: int = 340, x_title: str = "", y_title: str = "
         barcornerradius=4,
         bargap=0.45,
     )
+    # automargin: поля растут под подписи. Шаблон Streamlit его не включает, и при узких
+    # полях подписи обрезались («0.8» превращалось в «8», подписи категорий пропадали).
     fig.update_xaxes(
         title=x_title or None,
+        automargin=True,
         showgrid=False,
         zeroline=False,
         linecolor=AXIS,
@@ -74,6 +78,7 @@ def style(fig: go.Figure, height: int = 340, x_title: str = "", y_title: str = "
     )
     fig.update_yaxes(
         title=y_title or None,
+        automargin=True,
         gridcolor=GRID,
         gridwidth=1,
         zeroline=False,
