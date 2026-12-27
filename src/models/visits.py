@@ -88,11 +88,15 @@ def risk_reasons(features: pd.DataFrame) -> pd.Series:
 def annotate(
     ranked: pd.DataFrame, wide: pd.DataFrame, features: pd.DataFrame, ranking: RankingConfig
 ) -> pd.DataFrame:
-    """Добавить к рейтингу оценку недоучтённого газа в м³ и тенге и причину риска (копия)."""
+    """Добавить к рейтингу оценку недоучтённого газа в м³ и тенге и причину риска (копия).
+
+    Без цены газа в конфиге (``gas_price_tenge_per_m3``) сумма в тенге — NaN.
+    """
     out = ranked.copy()
     shortfall = shortfall_m3(wide, ranking.shortfall_months).reindex(out.index)
+    price = ranking.gas_price_tenge_per_m3
     out[S.SHORTFALL_M3] = shortfall
-    out[S.SHORTFALL_TENGE] = shortfall * ranking.gas_price_tenge
+    out[S.SHORTFALL_TENGE] = shortfall * price if price is not None else np.nan
     out[S.RISK_REASON] = risk_reasons(features).reindex(out.index)
     return out
 

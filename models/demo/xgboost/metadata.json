@@ -2,7 +2,7 @@
   "model_name": "xgboost",
   "display_name": "XGBoost",
   "model_class": "XGBoostModel",
-  "trained_at": "2026-12-27T10:02:52+00:00",
+  "trained_at": "2026-12-27T15:37:29+00:00",
   "seed": 42,
   "dataset": {
     "name": "DEMO DATA (синтетика)",
@@ -124,11 +124,11 @@
         "lift": 8.0
       }
     },
-    "recall_by_pattern_k": 60,
+    "recall_by_pattern_k": 100,
     "recall_by_pattern": {
       "drop": 0.2,
-      "winter_cap": 0.2,
-      "flat": 0.4
+      "winter_cap": 0.4,
+      "flat": 0.8
     }
   },
   "reference": {

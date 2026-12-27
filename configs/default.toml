@@ -34,8 +34,9 @@ random_share = 0.1
 recheck_months = 6
 # Окно оценки недоучтённого газа, месяцев.
 shortfall_months = 12
-# Цена газа, тенге за м³ без НДС (предположение из docs/business_case.md, уточнить).
-gas_price_tenge = 77.87
+# Цена газа, тенге за м³ без НДС: предположение из docs/business_case.md, а не подтверждённый
+# тариф (уточнить группу комбыта). Уберите строку, чтобы суммы в тенге не показывались.
+gas_price_tenge_per_m3 = 77.87
 
 [evaluation]
 # Precision@K / Recall@K / Lift@K считаются на отложенной выборке проверенных
@@ -43,6 +44,9 @@ gas_price_tenge = 77.87
 k_values = [10, 25, 50]
 # Доля самых поздних проверок, уходящих в test (разделение по времени).
 test_fraction = 0.3
+# Keep the archived DEMO injection benchmark comparable at K=100.
+# The operational inspection budget stays K=60.
+injected_pattern_k = 100
 
 [artifacts]
 dir = "models"

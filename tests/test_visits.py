@@ -136,8 +136,12 @@ def test_annotate_adds_volume_tenge_and_reason():
         {"dev_seasonal_mean": [-0.6, 0.0], "peer_deviation": [0.0, 0.0]}, index=["a", "b"]
     )
     ranked = rank_subscribers(pd.Series([0.9, 0.1], index=["a", "b"]), RankingConfig())
-    out = annotate(ranked, wide, features, RankingConfig(gas_price_tenge=100.0))
+    out = annotate(ranked, wide, features, RankingConfig(gas_price_tenge_per_m3=100.0))
     assert out.loc["a", S.SHORTFALL_M3] == pytest.approx(72.0)
     assert out.loc["a", S.SHORTFALL_TENGE] == pytest.approx(7200.0)
     assert out.loc["a", S.RISK_REASON].startswith("Падение")
     assert S.SHORTFALL_M3 not in ranked  # исходный рейтинг не меняется
+    # цена не задана: м³ есть, тенге нет
+    no_price = annotate(ranked, wide, features, RankingConfig())
+    assert no_price.loc["a", S.SHORTFALL_M3] == pytest.approx(72.0)
+    assert no_price[S.SHORTFALL_TENGE].isna().all()

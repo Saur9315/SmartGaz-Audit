@@ -155,7 +155,7 @@ def evaluate_injected(model: RiskModel, data: PipelineData) -> dict[str, Any]:
     excluded = stopped | new_zero_mask(wide)
     scores = model.score(injected.snapshot).where(~excluded.reindex(injected.snapshot.index), -1.0)
     labels = injected.injection.labels.reindex(scores.index)
-    k = ranking.k
+    k = ev.injected_pattern_k if ev.injected_pattern_k is not None else ranking.k
     return {
         "share": ev.injected_share,
         "months": ev.injected_months,

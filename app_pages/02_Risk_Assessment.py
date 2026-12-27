@@ -73,10 +73,11 @@ if view == VIEW_VISITS:
     )
     total_m3 = top.loc[top[S.VISIT_TYPE] == S.VISIT_BY_LIST, S.SHORTFALL_M3].sum()
     m3 = f"{total_m3:,.0f}".replace(",", " ")
-    tenge = f"{total_m3 * cfg.gas_price_tenge:,.0f}".replace(",", " ")
+    price = cfg.gas_price_tenge_per_m3
+    tenge = "" if price is None else f" ≈ {total_m3 * price:,.0f} тенге".replace(",", " ")
     st.caption(
         f"По списку: абоненты категории «Высокий» с наибольшей оценкой недоучтённого газа, "
-        f"всего около {m3} м³ ≈ {tenge} тенге за {cfg.shortfall_months} мес. "
+        f"всего около {m3} м³{tenge} за {cfg.shortfall_months} мес. "
         f"Случайные: {cfg.random_share:.0%} выездов, их результаты считаются отдельно "
         "(контрольная группа для оценки модели)."
     )
@@ -111,6 +112,8 @@ columns = {
     "last_inspection": "Последняя проверка",
     "last_result": "Результат",
 }
+if cfg.gas_price_tenge_per_m3 is None:  # тариф не задан в конфиге: суммы в тенге не показываем
+    columns.pop(S.SHORTFALL_TENGE)
 table = top[[c for c in columns if c in top.columns]].rename(columns=columns)
 table["Изменение потребления"] = table["Изменение потребления"] * 100
 
@@ -129,7 +132,8 @@ st.dataframe(
             ),
         ),
         "Недоучёт, тенге": st.column_config.NumberColumn(
-            format="%.0f", help=f"Недоучёт, м³ × {cfg.gas_price_tenge} тенге за м³ (предположение)"
+            format="%.0f",
+            help=f"Недоучёт, м³ × {cfg.gas_price_tenge_per_m3} тенге за м³ (предположение)",
         ),
         "Изменение потребления": st.column_config.NumberColumn(
             format="%+.0f%%",

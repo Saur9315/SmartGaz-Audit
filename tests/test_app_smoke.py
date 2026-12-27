@@ -12,8 +12,10 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from src.config import CONFIG_ENV_VAR, DEFAULT_CONFIG_PATH, PROJECT_ROOT
+from src.config import CONFIG_ENV_VAR, DEFAULT_CONFIG_PATH, PROJECT_ROOT, load_config
 from src.data import schema as S
+from src.models.artifacts import save_artifact
+from src.models.training import load_pipeline_data, train_model
 
 APP = str(PROJECT_ROOT / "app.py")
 PAGES = sorted(
@@ -62,6 +64,65 @@ def test_all_pages_render(default_config, model):
         at.switch_page(page).run()
         _assert_ok(at, f"{model}: {page}")
         assert at.selectbox(key="model_name").value == model  # выбор сохраняется между страницами
+        if page == "app_pages/04_Model_Performance.py":
+            assert [tab.label for tab in at.tabs] == ["На проверках", "На внедрённых аномалиях"]
+            assert not any("Карточка моделей КБП" in panel.label for panel in at.expander)
+            assert len(at.table[0].value) == len(MODELS)
+            assert "Срезанный зимний пик" in at.table[0].value
+            assert any("не реальные хищения" in msg.value for msg in at.warning)
+            assert at.segmented_control(key="injected_k").options == ["10", "25", "50"]
+
+
+def test_performance_peer_deviations(default_config):
+    at = _fresh_app()
+    at.switch_page("app_pages/04_Model_Performance.py").run()
+    selector = next(box for box in at.selectbox if box.label == "Модель для анализа признаков")
+    selector.set_value("Isolation Forest").run()
+    at.number_input(key="deviation_rank").set_value(1).run()
+    _assert_ok(at, "отклонения признаков")
+    assert any("Отклонения признаков" in msg.value for msg in at.markdown)
+    assert any("Перцентиль" in table.value.columns for table in at.dataframe)
+
+
+def test_performance_without_inspections(tmp_path, unlabeled_config, monkeypatch):
+    path = tmp_path / "unlabeled.toml"
+    path.write_text(
+        f'[data]\nsource = "demo"\nreadings_path = "{unlabeled_config.data.readings_path}"\n'
+        f'[artifacts]\ndir = "{tmp_path}/models"\nscope = "test"\n'
+        "[evaluation]\nk_values = [5, 10]\n",
+        encoding="utf-8",
+    )
+    config = load_config(path)
+    data = load_pipeline_data(config)
+    for name in ("baseline", "isolation_forest"):
+        result = train_model(name, data)
+        save_artifact(config.artifacts.scope_dir / name, result.model, result.metadata)
+        if name == "baseline":
+            injected = result.metadata["injected"]
+    monkeypatch.setenv(CONFIG_ENV_VAR, str(path))
+    at = _fresh_app()
+    at.switch_page("app_pages/04_Model_Performance.py").run()
+    _assert_ok(at, "оценка без результатов проверок")
+    assert any("В данных нет результатов проверок" in msg.value for msg in at.info)
+    assert any("На внедрённых аномалиях" in h.value for h in at.subheader)
+    assert any("совпадают" in msg.value for msg in at.markdown)
+    assert any(f"{injected['n_positive']} из {injected['n']}" in msg.value for msg in at.markdown)
+    assert any("не реальные хищения" in msg.value for msg in at.warning)
+    assert not at.tabs
+    assert "Recall@5" in at.dataframe[0].value.columns
+    tables = {df.value.index.name: df.value for df in at.dataframe}
+    assert tables["K"].index.tolist() == [5, 10]
+    assert tables["K"].iloc[0, 0] == injected["at_k"]["5"]["precision"]
+    histogram = tables["Середина интервала"]
+    assert histogram.shape == (20, 2)
+    assert histogram.sum().nunique() == 1
+    assert at.table[0].value["TOP-K"].iloc[0] == injected["recall_by_pattern_k"]
+    at.segmented_control(key="injected_k").set_value("10").run()
+    _assert_ok(at, "смена K в эксперименте")
+    assert at.dataframe[0].value["Найдено"].iloc[0] == round(
+        injected["at_k"]["10"]["recall"] * injected["n_positive"]
+    )
+    assert at.dataframe[0].value["Recall@10"].iloc[0] == round(injected["at_k"]["10"]["recall"], 3)
 
 
 def test_demo_mode_without_models_and_labels(tmp_path, monkeypatch):
