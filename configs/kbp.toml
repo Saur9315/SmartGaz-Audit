@@ -21,7 +21,9 @@ is_demo = false
 confidential = true
 
 [ranking]
-k = 100
+k = 60
+# Optional; leave unset until the applicable region/category tariff is confirmed.
+# gas_price_tenge_per_m3 = 77.87  # provisional business-case example, NOT live tariff
 high_risk_quantile = 0.95
 medium_risk_quantile = 0.80
 
