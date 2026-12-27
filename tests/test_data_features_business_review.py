@@ -20,7 +20,9 @@ class BusinessReviewTests(unittest.TestCase):
         for path in ("configs/default.toml", "configs/kbp.toml"):
             cfg = load_config(path).ranking
             self.assertEqual(cfg.k, 60)
-            self.assertIsNone(cfg.gas_price_tenge_per_m3)
+            # Решение команды: цена из business_case.md как помеченное предположение.
+            self.assertEqual(cfg.gas_price_tenge_per_m3, 77.87)
+        self.assertIsNone(RankingConfig().gas_price_tenge_per_m3)  # в коде по умолчанию не задана
         self.assertEqual(RankingConfig(gas_price_tenge_per_m3=77.87).gas_price_tenge_per_m3, 77.87)
         for invalid in (0, -3, float("nan"), float("inf")):
             with self.assertRaises(ValueError):

@@ -22,14 +22,23 @@ confidential = true
 
 [ranking]
 k = 60
-# Optional; leave unset until the applicable region/category tariff is confirmed.
-# gas_price_tenge_per_m3 = 77.87  # provisional business-case example, NOT live tariff
+# Категории риска по квантилю Risk Score среди всех абонентов.
 high_risk_quantile = 0.95
 medium_risk_quantile = 0.80
+# Список на выезд (docs/business_case.md, Т1–Т2): из K выездов 10% случайные (54 + 6),
+# остальные — абоненты с высоким риском по убыванию оценки недоучтённого газа.
+random_share = 0.1
+# Проверенных за столько последних месяцев случайно не выбираем.
+recheck_months = 6
+# Окно оценки недоучтённого газа, месяцев.
+shortfall_months = 12
+# Цена газа, тенге за м³ без НДС: предположение из docs/business_case.md, а не подтверждённый
+# тариф (уточнить группу комбыта). Уберите строку, чтобы суммы в тенге не показывались.
+gas_price_tenge_per_m3 = 77.87
 
 [evaluation]
 # Пригодится, когда появятся результаты проверок.
-k_values = [50, 100, 500]
+k_values = [60, 100, 500]
 test_fraction = 0.3
 
 [artifacts]

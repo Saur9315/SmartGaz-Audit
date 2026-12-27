@@ -40,6 +40,18 @@ RISK_CATEGORIES = ("Высокий", "Средний", "Низкий")
 # Абоненты без потребления последние месяцы: отдельный список «проверить статус договора»,
 # в рейтинг хищений не входят (см. stopped_mask в src/models/predictor.py).
 STOPPED_CATEGORY = "Нет потребления"
+# Ноль в последнем месяце после ненулевого: отдельный список «выяснить причину нуля» сразу,
+# в рейтинг хищений не входят (см. new_zero_mask в src/models/predictor.py).
+NEW_ZERO_CATEGORY = "Новый ноль"
+
+# --- Список на выезд (src/models/visits.py) ---
+SHORTFALL_M3 = "shortfall_m3"  # оценка недоучтённого газа за окно, м³
+SHORTFALL_TENGE = "shortfall_tenge"  # то же в тенге по цене газа из конфига
+RISK_REASON = "risk_reason"  # почему абонент подозрителен: падение к прошлым годам, ниже похожих
+VISIT_TYPE = "visit_type"  # VISIT_BY_LIST или VISIT_RANDOM
+VISIT_ORDER = "visit_order"  # порядок в списке на выезд, с 1
+VISIT_BY_LIST = "по списку"
+VISIT_RANDOM = "случайный"
 
 # Словарь данных: показывается в приложении и README.
 DATA_DICTIONARY: dict[str, str] = {

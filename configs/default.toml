@@ -22,13 +22,21 @@ is_demo = true
 # "VOLUME_M3" = "consumption"
 
 [ranking]
-# Бюджет проверок по умолчанию: сколько абонентов попадёт в список контролёров.
+# Бюджет проверок: сколько выездов в месяц (предположение из docs/business_case.md).
 k = 60
 # Категории риска по квантилю Risk Score среди всех абонентов.
-# Optional; leave unset until the applicable region/category tariff is confirmed.
-# gas_price_tenge_per_m3 = 77.87  # provisional business-case example, NOT live tariff
 high_risk_quantile = 0.95
 medium_risk_quantile = 0.80
+# Список на выезд (docs/business_case.md, Т1–Т2): из K выездов 10% случайные (54 + 6),
+# остальные — абоненты с высоким риском по убыванию оценки недоучтённого газа.
+random_share = 0.1
+# Проверенных за столько последних месяцев случайно не выбираем.
+recheck_months = 6
+# Окно оценки недоучтённого газа, месяцев.
+shortfall_months = 12
+# Цена газа, тенге за м³ без НДС: предположение из docs/business_case.md, а не подтверждённый
+# тариф (уточнить группу комбыта). Уберите строку, чтобы суммы в тенге не показывались.
+gas_price_tenge_per_m3 = 77.87
 
 [evaluation]
 # Precision@K / Recall@K / Lift@K считаются на отложенной выборке проверенных

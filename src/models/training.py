@@ -31,7 +31,7 @@ from src.evaluation.validation import LabeledExamples, Split, make_examples, spl
 from src.features.engineering import build_features, feature_descriptions
 from src.models.artifacts import library_versions, utc_now
 from src.models.base import ModelNotTrainableError, RiskModel
-from src.models.predictor import create_model, stopped_mask
+from src.models.predictor import create_model, new_zero_mask, stopped_mask
 from src.monitoring.drift import build_profile
 
 
@@ -143,15 +143,17 @@ def evaluate_injected(model: RiskModel, data: PipelineData) -> dict[str, Any]:
     """Метрики на внедрённых синтетических аномалиях (не на реальных хищениях).
 
     Оценивается итоговый рейтинг, как в приложении: абоненты без потребления
-    (``stopped_mask``) в него не входят и ставятся в конец.
+    (``stopped_mask``) и с новым нулём (``new_zero_mask``) в него не входят и ставятся в конец.
     Пустой словарь, если внедрить нельзя (причина в ``injected_set(data).reason``).
     """
     injected = injected_set(data)
     if injected.injection is None or injected.snapshot is None:
         return {}
     ev, ranking = data.config.evaluation, data.config.ranking
-    stopped = stopped_mask(injected.injection.wide, ranking.stopped_months)
-    scores = model.score(injected.snapshot).where(~stopped.reindex(injected.snapshot.index), -1.0)
+    wide = injected.injection.wide
+    stopped = stopped_mask(wide, ranking.stopped_months)
+    excluded = stopped | new_zero_mask(wide)
+    scores = model.score(injected.snapshot).where(~excluded.reindex(injected.snapshot.index), -1.0)
     labels = injected.injection.labels.reindex(scores.index)
     k = ev.injected_pattern_k if ev.injected_pattern_k is not None else ranking.k
     return {
@@ -159,6 +161,7 @@ def evaluate_injected(model: RiskModel, data: PipelineData) -> dict[str, Any]:
         "months": ev.injected_months,
         "start": injected.injection.start.strftime("%Y-%m"),
         "n_stopped": int(stopped.sum()),
+        "n_new_zero": int((excluded & ~stopped).sum()),
         **evaluate_ranking(labels, scores, ev.k_values),
         "recall_by_pattern_k": k,
         "recall_by_pattern": recall_by_pattern(injected.injection, scores, k),

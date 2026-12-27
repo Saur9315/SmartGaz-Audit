@@ -15,6 +15,7 @@ from src.models.predictor import (
     MODEL_REGISTRY,
     create_model,
     load_all_trained,
+    new_zero_mask,
     rank_subscribers,
     stopped_mask,
 )
@@ -161,6 +162,38 @@ def test_seasonal_zero_is_not_stopped():
     wide.iloc[0, -3:] = 0.0  # последние 3 месяца ноль, и те же месяцы год назад тоже ноль
     wide.iloc[0, -15:-12] = 0.0
     assert stopped_mask(wide, 3).tolist() == [False, True, True, True]
+
+
+def test_new_zero_mask():
+    periods = pd.date_range("2024-01-01", periods=14, freq="MS")
+    rows = {
+        "new": [5.0] * 13 + [0.0],  # ноль впервые
+        "second": [5.0] * 12 + [0.0, 0.0],  # ноль второй месяц: уже не новый
+        "absent": [5.0] * 13 + [np.nan],  # нет в ведомости — не ноль
+        "season": [5.0] + [0.0] + [5.0] * 11 + [0.0],  # год назад в этот месяц тоже ноль
+        "active": [5.0] * 14,
+    }
+    wide = pd.DataFrame(rows, index=periods).T
+    assert new_zero_mask(wide).tolist() == [True, False, False, False, False]
+    assert not new_zero_mask(wide.iloc[:, :1]).any()  # одного месяца мало
+
+
+def test_new_zero_goes_before_stopped_and_out_of_categories():
+    scores = pd.Series([0.9, 0.1, 0.5, 0.95, 0.8], index=list("abcde"))
+    stopped = pd.Series([False, False, False, False, True], index=list("abcde"))
+    new_zero = pd.Series([False, False, False, True, True], index=list("abcde"))
+    ranked = rank_subscribers(
+        scores, RankingConfig(high_risk_quantile=0.67, medium_risk_quantile=0.34), stopped, new_zero
+    )
+    # d — новый ноль, e — без потребления (это правило сильнее); доли категорий по 3 активным.
+    assert ranked.index.tolist() == ["a", "c", "b", "d", "e"]
+    assert ranked[S.RISK_CATEGORY].tolist() == [
+        "Высокий",
+        "Средний",
+        "Низкий",
+        S.NEW_ZERO_CATEGORY,
+        S.STOPPED_CATEGORY,
+    ]
 
 
 def test_isolation_forest_ignores_growth_by_default():

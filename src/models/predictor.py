@@ -78,8 +78,30 @@ def stopped_mask(wide: pd.DataFrame, months: int) -> pd.Series:
     return no_use.rename("stopped")
 
 
+def new_zero_mask(wide: pd.DataFrame) -> pd.Series:
+    """Абоненты с новым нулём: в последнем месяце записан ноль, а в предыдущем был расход.
+
+    Такой ноль показывают начальнику ДВК сразу отдельным списком (docs/business_case.md, Т4):
+    показание пропустили, объект закрылся или счётчик обходят. Ноль второй месяц подряд
+    уже не новый, а после ``stopped_months`` месяцев абонент уходит в «Нет потребления».
+
+    Сезонные абоненты в список не попадают: если в тот же месяц год назад тоже был ноль,
+    то ноль сейчас — их обычный режим.
+    """
+    if wide.shape[1] < 2:
+        return pd.Series(False, index=wide.index, name="new_zero")
+    last, prev = wide.iloc[:, -1], wide.iloc[:, -2]
+    new_zero = (last <= 0) & (prev > 0)  # NaN (нет в ведомости) — не ноль
+    if wide.shape[1] >= 13:
+        new_zero &= ~(wide.iloc[:, -13] <= 0)
+    return new_zero.rename("new_zero")
+
+
 def rank_subscribers(
-    scores: pd.Series, ranking: RankingConfig, stopped: pd.Series | None = None
+    scores: pd.Series,
+    ranking: RankingConfig,
+    stopped: pd.Series | None = None,
+    new_zero: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Отсортировать абонентов по риску и присвоить категорию и приоритет проверки.
 
@@ -87,20 +109,26 @@ def rank_subscribers(
     следующие до (1 − medium_risk_quantile) — «Средний». Абонент с нулевым score
     всегда «Низкий»: для него нет ни одного сигнала риска.
 
-    Абоненты из ``stopped`` (см. ``stopped_mask``) идут в конце с категорией
-    ``S.STOPPED_CATEGORY`` и в доли категорий риска не входят.
+    Абоненты из ``new_zero`` (см. ``new_zero_mask``) и ``stopped`` (см. ``stopped_mask``)
+    идут в конце, в этом порядке, с категориями ``S.NEW_ZERO_CATEGORY`` и
+    ``S.STOPPED_CATEGORY``, и в доли категорий риска не входят.
     """
     df = scores.rename(S.RISK_SCORE).to_frame().sort_index()
     df = df.sort_values(S.RISK_SCORE, ascending=False, kind="stable")
-    is_stopped = (
-        np.zeros(len(df), dtype=bool)
-        if stopped is None
-        else stopped.reindex(df.index, fill_value=False).to_numpy(dtype=bool)
-    )
-    df = pd.concat([df[~is_stopped], df[is_stopped]])
-    is_stopped = np.sort(is_stopped)  # после перестановки: сначала False, потом True
+
+    def flags(mask: pd.Series | None) -> np.ndarray:
+        if mask is None:
+            return np.zeros(len(df), dtype=bool)
+        return mask.reindex(df.index, fill_value=False).to_numpy(dtype=bool)
+
+    is_stopped = flags(stopped)
+    is_new_zero = flags(new_zero) & ~is_stopped
+    # 0 — активные, 1 — новые нули, 2 — без потребления
+    group = np.where(is_stopped, 2, np.where(is_new_zero, 1, 0))
+    df = df.iloc[np.argsort(group, kind="stable")]
+    group = np.sort(group)
     n = len(df)
-    n_active = n - int(is_stopped.sum())
+    n_active = int((group == 0).sum())
     priority = np.arange(1, n + 1)
     n_high = math.ceil((1 - ranking.high_risk_quantile) * n_active)
     n_medium = math.ceil((1 - ranking.medium_risk_quantile) * n_active)
@@ -108,7 +136,8 @@ def rank_subscribers(
         priority <= n_high, "Высокий", np.where(priority <= n_medium, "Средний", "Низкий")
     )
     category = np.where(df[S.RISK_SCORE].to_numpy() <= 0, "Низкий", category)
-    category = np.where(is_stopped, S.STOPPED_CATEGORY, category)
+    category = np.where(group == 1, S.NEW_ZERO_CATEGORY, category)
+    category = np.where(group == 2, S.STOPPED_CATEGORY, category)
     df[S.RISK_CATEGORY] = category
     df[S.PRIORITY] = priority
     df.index.name = S.SUBSCRIBER_ID

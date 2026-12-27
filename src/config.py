@@ -41,12 +41,20 @@ class DataConfig:
 
 @dataclass(frozen=True)
 class RankingConfig:
-    k: int = 60
+    k: int = 60  # выездов в месяц (docs/business_case.md)
     high_risk_quantile: float = 0.95
     medium_risk_quantile: float = 0.80
     # Абоненты без потребления (ноль или нет данных) столько последних месяцев подряд уходят из
     # рейтинга хищений в отдельный список «Нет потребления». 0 — правило выключено.
     stopped_months: int = 3
+    # Список на выезд (src/models/visits.py, docs/business_case.md, Т1–Т2).
+    # Доля случайных выездов в бюджете K: при K = 60 это 54 по списку и 6 случайных.
+    random_share: float = 0.1
+    # Проверенных за столько последних месяцев случайно не выбираем.
+    recheck_months: int = 6
+    # Окно оценки недоучтённого газа, месяцев.
+    shortfall_months: int = 12
+    # Цена газа, тенге за м³ без НДС. None — тариф не подтверждён, суммы в тенге не показываются.
     gas_price_tenge_per_m3: float | None = None
 
     def __post_init__(self) -> None:
