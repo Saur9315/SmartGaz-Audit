@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -40,12 +41,19 @@ class DataConfig:
 
 @dataclass(frozen=True)
 class RankingConfig:
-    k: int = 100
+    k: int = 60
     high_risk_quantile: float = 0.95
     medium_risk_quantile: float = 0.80
     # Абоненты без потребления (ноль или нет данных) столько последних месяцев подряд уходят из
     # рейтинга хищений в отдельный список «Нет потребления». 0 — правило выключено.
     stopped_months: int = 3
+    gas_price_tenge_per_m3: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.gas_price_tenge_per_m3 is not None and (
+            not math.isfinite(self.gas_price_tenge_per_m3) or self.gas_price_tenge_per_m3 <= 0
+        ):
+            raise ValueError("gas_price_tenge_per_m3 must be positive and finite")
 
 
 @dataclass(frozen=True)
@@ -55,6 +63,12 @@ class EvaluationConfig:
     # Оценка на внедрённых аномалиях (src/evaluation/injection.py): доля абонентов и окно в месяцах.
     injected_share: float = 0.01
     injected_months: int = 12
+    # Historical benchmark cutoff; None follows the operational ranking budget.
+    injected_pattern_k: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.injected_pattern_k is not None and self.injected_pattern_k <= 0:
+            raise ValueError("injected_pattern_k must be positive")
 
 
 @dataclass(frozen=True)
