@@ -36,6 +36,9 @@ medium_risk_quantile = 0.80
 k_values = [10, 25, 50]
 # Доля самых поздних проверок, уходящих в test (разделение по времени).
 test_fraction = 0.3
+# Keep the archived DEMO injection benchmark comparable at K=100.
+# The operational inspection budget stays K=60.
+injected_pattern_k = 100
 
 [artifacts]
 dir = "models"

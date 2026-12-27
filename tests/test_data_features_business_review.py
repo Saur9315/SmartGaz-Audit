@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from src.config import RankingConfig, load_config
+from src.config import EvaluationConfig, RankingConfig, load_config
 from src.data.kbp.data_features_review import (
     confirmed_volume_from_recalc,
     map_sectors,
@@ -25,6 +25,21 @@ class BusinessReviewTests(unittest.TestCase):
         for invalid in (0, -3, float("nan"), float("inf")):
             with self.assertRaises(ValueError):
                 RankingConfig(gas_price_tenge_per_m3=invalid)
+
+    def test_archived_benchmark_cutoff_is_distinct_from_budget(self):
+        from src.models.predictor import load_trained
+        from src.models.training import evaluate_injected, load_pipeline_data
+
+        cfg = load_config("configs/default.toml")
+        self.assertEqual(cfg.ranking.k, 60)
+        self.assertEqual(cfg.evaluation.injected_pattern_k, 100)
+        self.assertIsNone(load_config("configs/kbp.toml").evaluation.injected_pattern_k)
+        self.assertRaises(ValueError, EvaluationConfig, injected_pattern_k=0)
+        artifact = load_trained(cfg, "baseline")
+        self.assertIsNotNone(artifact)
+        result = evaluate_injected(artifact.model, load_pipeline_data(cfg))
+        self.assertEqual(result["recall_by_pattern_k"], 100)
+        self.assertEqual(result["recall_by_pattern"], artifact.injected["recall_by_pattern"])
 
     def test_mapping(self):
         d = {" Bakery ": "food_hospitality", "Metalworks": "manufacturing"}

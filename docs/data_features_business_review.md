@@ -5,6 +5,10 @@ Base: 3cbf176223f58edb148c472ab072a42ee4f4e065. Synthetic fixtures only.
 1. K=60 in default and KBP configs; this follows the proposed monthly capacity,
    not the final 54+6 selection algorithm. Gas price is optional and positive;
    do not silently adopt the business-case example (77.87 KZT/m3).
+   The archived DEMO injected-pattern recall benchmark stays explicitly at K=100
+   to reproduce the existing artifact; the operational budget is K=60. KBP
+   follows its operational K unless an evaluation cutoff is configured. A new
+   K=60 benchmark must be separately computed and labeled, not relabel old metrics.
 2. Draft 13-sector vocabulary and exact normalized dictionary. Real 866 labels
    are not available/verified; obtain reviewed non-sensitive vocabulary and
    business mapping from the data owner. Unknown stays unknown; peer deviation

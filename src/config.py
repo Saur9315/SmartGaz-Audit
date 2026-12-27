@@ -63,6 +63,12 @@ class EvaluationConfig:
     # Оценка на внедрённых аномалиях (src/evaluation/injection.py): доля абонентов и окно в месяцах.
     injected_share: float = 0.01
     injected_months: int = 12
+    # Historical benchmark cutoff; None follows the operational ranking budget.
+    injected_pattern_k: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.injected_pattern_k is not None and self.injected_pattern_k <= 0:
+            raise ValueError("injected_pattern_k must be positive")
 
 
 @dataclass(frozen=True)
