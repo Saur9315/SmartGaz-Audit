@@ -37,6 +37,18 @@ cols[1].metric("Приоритет проверки", int(row[S.PRIORITY]))
 cols[2].metric("Категория риска", row[S.RISK_CATEGORY])
 cols[3].metric("Регион · тип", f"{row[S.REGION]} · {row[S.SUBSCRIBER_TYPE]}")
 
+if S.SHORTFALL_M3 in row:
+    months = state.get_config().ranking.shortfall_months
+    shortfall = row[S.SHORTFALL_M3]
+    value = "—" if pd.isna(shortfall) else f"{shortfall:,.0f} м³".replace(",", " ")
+    c1, c2 = st.columns([1, 3])
+    c1.metric(
+        f"Недоучёт за {months} мес.",
+        value,
+        help="Ожидаемое потребление (те же месяцы прошлых лет) минус фактическое. Ориентир.",
+    )
+    c2.markdown(f"**Причина риска:** {row[S.RISK_REASON]}")
+
 attrs = prepared.attributes
 peers = attrs.index[
     (attrs[S.REGION] == row[S.REGION]) & (attrs[S.SUBSCRIBER_TYPE] == row[S.SUBSCRIBER_TYPE])

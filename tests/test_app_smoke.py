@@ -91,6 +91,8 @@ def _write_kbp_sample(folder: Path, n_subscribers: int = 300) -> None:
     # У первых 5 абонентов три последних месяца без потребления: попадут в «Нет потребления».
     last3 = period >= period.max() - pd.DateOffset(months=2)
     no_use = demo["subscriber_id"].isin(ids.head(5)) & last3
+    # У следующих 3 ноль только в последнем месяце: попадут в «Новый ноль».
+    no_use |= demo["subscriber_id"].isin(ids.iloc[5:8]) & (period == period.max())
     readings = pd.DataFrame(
         {
             "subscriber_id": demo["subscriber_id"],
@@ -150,6 +152,11 @@ def test_data_source_switch(tmp_path, monkeypatch):
         _assert_ok(at, f"КБП: {page}")
     at.switch_page("app_pages/02_Risk_Assessment.py").run()
     assert any(h.value == f"{S.STOPPED_CATEGORY}: 5" for h in at.subheader)
+    assert any(h.value == f"{S.NEW_ZERO_CATEGORY}: 3" for h in at.subheader)
+    assert any(h.value.startswith("Список на выезд: 60 (54 по списку + 6") for h in at.subheader)
+    at.radio(key="risk_view").set_value("Рейтинг по риску").run()
+    _assert_ok(at, "КБП: рейтинг по риску")
+    assert any(h.value.startswith("TOP-60 по риску") for h in at.subheader)
 
     at.selectbox(key="data_source").set_value(str(configs / "default.toml")).run()
     _assert_ok(at, "после переключения на демо")

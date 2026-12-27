@@ -2,7 +2,7 @@
   "model_name": "baseline",
   "display_name": "Baseline (правила)",
   "model_class": "RuleBasedModel",
-  "trained_at": "2026-12-26T07:41:20+00:00",
+  "trained_at": "2026-12-27T10:02:52+00:00",
   "seed": 42,
   "dataset": {
     "name": "DEMO DATA (синтетика)",
@@ -72,6 +72,7 @@
     "months": 12,
     "start": "2025-01",
     "n_stopped": 0,
+    "n_new_zero": 0,
     "n": 2000,
     "n_positive": 15,
     "base_rate": 0.0075,
@@ -97,10 +98,10 @@
         "lift": 21.333333333333336
       }
     },
-    "recall_by_pattern_k": 100,
+    "recall_by_pattern_k": 60,
     "recall_by_pattern": {
-      "drop": 0.8,
-      "winter_cap": 0.8,
+      "drop": 0.4,
+      "winter_cap": 0.4,
       "flat": 1.0
     }
   },

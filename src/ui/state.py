@@ -39,9 +39,11 @@ from src.models.predictor import (
     MODEL_REGISTRY,
     display_name,
     load_all_trained,
+    new_zero_mask,
     rank_subscribers,
     stopped_mask,
 )
+from src.models.visits import annotate, recently_inspected, visit_list, visit_rng
 
 MODEL_KEY = "model_name"
 K_KEY = "k"
@@ -168,13 +170,28 @@ def _ranking(config_path: str, model_name: str) -> pd.DataFrame:
     cfg = get_config().ranking
     prepared = get_prepared()
     stopped = stopped_mask(prepared.wide, cfg.stopped_months)
-    ranked = rank_subscribers(active.model.score(snapshot), cfg, stopped)
+    new_zero = new_zero_mask(prepared.wide)
+    ranked = rank_subscribers(active.model.score(snapshot), cfg, stopped, new_zero)
+    ranked = annotate(ranked, prepared.wide, snapshot, cfg)
     attrs = prepared.attributes
     ranked[S.REGION] = attrs[S.REGION].reindex(ranked.index)
     ranked[S.SUBSCRIBER_TYPE] = attrs[S.SUBSCRIBER_TYPE].reindex(ranked.index)
     ranked["consumption_change"] = snapshot["dev_seasonal_mean"].reindex(ranked.index)
     ranked["mean_12m"] = snapshot["mean_12m"].reindex(ranked.index)
     return ranked
+
+
+def get_visit_list(ranking: pd.DataFrame, k: int) -> pd.DataFrame:
+    """Список на выезд из K абонентов по рейтингу (можно отфильтрованному): по м³ и случайные.
+
+    Случайные выбираются воспроизводимо для месяца данных; проверенных за последние
+    ``recheck_months`` месяцев среди них нет (docs/business_case.md, Т2).
+    """
+    cfg, prepared = get_config(), get_prepared()
+    as_of = prepared.wide.columns[-1]
+    exclude = recently_inspected(get_dataset().inspections, as_of, cfg.ranking.recheck_months)
+    rng = visit_rng(cfg.seed, as_of)
+    return visit_list(ranking, k, cfg.ranking.random_share, rng, exclude)
 
 
 # --- элементы интерфейса ---

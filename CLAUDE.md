@@ -33,8 +33,9 @@ python scripts/evaluate.py --model all       # метрики + сверка с 
   `src/ui/state.py` привязаны к пути конфига.
 - `src/features/engineering.py`: реестр `FEATURES`; признак получает историю только до `as_of`.
 - `src/models/`: `base.py` (`RiskModel`: `fit`, `score` в [0, 1], `explain`), три модели,
-  `predictor.py` (реестр `MODEL_REGISTRY`, ранжирование), `artifacts.py`, `training.py` (общий
-  пайплайн для train/evaluate).
+  `predictor.py` (реестр `MODEL_REGISTRY`, ранжирование, списки «Новый ноль» и «Нет потребления»),
+  `visits.py` (список на выезд: недоучёт в м³ и тенге, причина, 10% случайных), `artifacts.py`,
+  `training.py` (общий пайплайн для train/evaluate).
 - `src/evaluation/`: метрики @K и PR-AUC; разбиение train/test по времени (или по абонентам, если
   у проверок нет дат); `injection.py`: оценка на внедрённых синтетических аномалиях (ключ `injected`
   в metadata.json; единственная оценка на данных без меток, подписывать «не реальные хищения»).
